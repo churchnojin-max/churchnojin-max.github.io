@@ -77,8 +77,16 @@ const SCHEMA = {
   },
 };
 
+// 서버 관리 열쇠인지(옛 모양·새 모양 열쇠 모두): 관리자만 되는 사용자 목록 조회가 되는지로 판단
+async function isService(token: string): Promise<boolean> {
+  if (!token) return false;
+  if (SERVICE_KEY && token === SERVICE_KEY) return true;
+  const r = await fetch(`${SUPABASE_URL}/auth/v1/admin/users?per_page=1`, { headers: { apikey: token, Authorization: `Bearer ${token}` } });
+  return r.ok;
+}
+
 async function allowed(token: string): Promise<boolean> {
-  if (SERVICE_KEY && token === SERVICE_KEY) return true; // 서버 시험용
+  if (await isService(token)) return true; // 서버 시험용
   const u = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY } });
   if (!u.ok) return false;
   const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/is_full_member`, {
@@ -173,7 +181,7 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     // 열쇠 점검(사무실 PC 매일 예약 작업, service_role 만): 무료 토큰 세기로 열쇠가 살아 있는지 + 열쇠 지문(되돌릴 수 없는 해시 앞 12자)
     if (body?.ping) {
-      if (!SERVICE_KEY || token !== SERVICE_KEY) return json({ error: "권한 없음" }, 401);
+      if (!(await isService(token))) return json({ error: "권한 없음" }, 401);
       if (!ANTHROPIC_API_KEY) return json({ ok: false, key_id: "", reason: "열쇠 없음" });
       const dig = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ANTHROPIC_API_KEY)));
       const key_id = Array.from(dig).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 12);
