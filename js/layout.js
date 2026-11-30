@@ -24,8 +24,6 @@
       { href: "world.html#mission", label: "선교" },
       { href: "world.html#local", label: "지역 연합사역" },
     ] },
-    // 사진첩: 공동체와 양육의 '우리들 소식'을 따로 빼 위 메뉴에 단독으로(2026-11-26 목사님). 세부 항목 없이 바로 album.html
-    { href: "album.html", label: "사진첩", single: true },
     { href: "welcome.html", label: "교회 안내", sub: [
       { href: "welcome.html#about", label: "노진교회를 소개합니다" },
       { href: "welcome.html#worship", label: "예배 안내" },
@@ -42,6 +40,11 @@
       { href: "office.html#worship-lib", label: "예배 자료실" },
       { href: "office.html#app", label: "앱 설치 안내" },
     ] },
+    // 사진첩: 위 메뉴 맨 오른쪽, 교회행사·다음세대 행사 둘로 나눔(2026-12-01 목사님). 나누는 기준은 js/home-news.js NEXTGEN_CATS
+    { href: "album.html#church", label: "사진첩", sub: [
+      { href: "album.html#church", label: "교회행사" },
+      { href: "album.html#nextgen", label: "다음세대 행사" },
+    ] },
     // 교회행정: 위 메뉴줄이 아니라 오른쪽 이름(○○○ 담임목사님) 왼편에 따로 뜬다(2026-09-29).
     // 권한을 받은 사람에게만 보이고, 각 항목은 perm 권한(또는 관리자)이 있을 때만 보인다.
     // perm 에 "a|b" 처럼 적으면 둘 중 하나만 있어도 보인다(관리자는 항상 전부).
@@ -50,8 +53,9 @@
       { href: "finance.html", label: "재정관리", perm: "canFinance" },
       { href: "gyojeok.html", label: "교적관리", perm: "canGyojeok" },
       { href: "affairs.html", label: "목회행정", perm: "canAffairs|canWorship" },
-      // 주보 제작 및 배포(2026-10-09 목사님: 자주 들어가니 따로) — 파일 올리기 → 차례로 확인 → 배포(js/affairs.js 마법사)
-      { href: "affairs.html#bulletin-make", label: "주보 제작 및 배포", perm: "canWorship" },
+      // 목회도구(2026-12-01 목사님): 옛 '주보 제작 및 배포' 자리. 주보는 PC 의 목회도구에서 만들고 바로 올린다.
+      // tool.html 이 nojin-tool: 링크로 이 PC 의 목회도구를 연다(목회도구\홈페이지에서_열기_등록.ps1 로 PC 마다 한 번 등록)
+      { href: "tool.html", label: "목회도구", perm: "canWorship" },
       { href: "home-settings.html", label: "홈페이지 설정", perm: "canHomepage" },
     ] },
     // 사이트맵: 상단 메뉴는 4개로 간소화하기 위해 빼고, 푸터에서만 보이게 함(footerOnly)

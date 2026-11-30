@@ -15,7 +15,19 @@
     return;
   }
 
-  const cats = () => (window.ChurchCategories ? window.ChurchCategories.list() : []);
+  const allCats = () => (window.ChurchCategories ? window.ChurchCategories.list() : []);
+  // 사진첩 둘로 나누기(2026-12-01 목사님): album.html 이 window.HN_GROUP 을 "church"(교회행사) / "nextgen"(다음세대 행사)로 정한다.
+  // 아래 카테고리의 사진은 다음세대 행사, 나머지는 모두 교회행사. 첫 화면(index·story)은 HN_GROUP 이 없어 전부 보인다.
+  const NEXTGEN_CATS = ["다음세대", "여름성경학교", "수련회", "유년부", "초등부", "중고등부", "청년부"];
+  const isNextGen = (c) => NEXTGEN_CATS.indexOf(String(c || "").trim()) !== -1;
+  const group = () => window.HN_GROUP || "";
+  const inGroup = (c) => !group() || (group() === "nextgen") === isNextGen(c);
+  const cats = () => {
+    const all = allCats();
+    if (!group()) return all;
+    const mine = all.filter(inGroup);
+    return mine.length ? mine : (group() === "nextgen" ? ["다음세대"] : all);
+  };
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
   function localSession() {
@@ -122,6 +134,7 @@
       photos = photos.map((p) => ({ ...p, like_count: 0, comment_count: 0 }));
     }
     photos.sort(byShowOrder);
+    if (group()) photos = photos.filter((p) => inGroup(p.category));
     myLikes.clear();
     const me = currentUser();
     if (social && me && me.id && photos.length) {
@@ -916,4 +929,5 @@
 
   load();
   window.addEventListener("church:auth", () => { _isAdmin = null; load(); });
+  window.HomeNewsReload = load;   // album.html 이 교회행사·다음세대 행사를 바꿀 때 부른다
 })();

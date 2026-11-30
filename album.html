@@ -31,6 +31,28 @@
 <body>
 
   <!-- 사진첩: 공동체와 양육(story.html)의 '우리들 소식'을 따로 뺀 화면(2026-11-26 목사님). 사진·글은 js/home-news.js 가 그린다 -->
+  <style>
+    .album-tabs{display:flex;justify-content:center;gap:8px;margin:0 0 22px;flex-wrap:wrap}
+    .album-tabs a{padding:9px 22px;border-radius:999px;border:1px solid var(--line,#d8d2c0);color:inherit;text-decoration:none;font-weight:600}
+    .album-tabs a.on{background:var(--accent,#1A3A2F);border-color:var(--accent,#1A3A2F);color:#fff}
+  </style>
+  <script>
+    // 주소 끝(#church / #nextgen)으로 교회행사·다음세대 행사를 고른다. home-news.js 보다 먼저 정해 둔다
+    (function () {
+      function pick() {
+        var g = location.hash === "#nextgen" ? "nextgen" : "church";
+        window.HN_GROUP = g;
+        var t = document.getElementById("albumTitle"), s = document.getElementById("albumSub");
+        if (t) t.textContent = g === "nextgen" ? "다음세대 행사" : "교회행사";
+        if (s) s.textContent = g === "nextgen" ? "다음 세대 아이들과 청년들의 행사 사진입니다." : "사진과 짧은 글로 전하는 공동체의 일상.";
+        document.querySelectorAll(".album-tabs a").forEach(function (a) { a.classList.toggle("on", a.dataset.g === g); a.setAttribute("aria-selected", a.dataset.g === g); });
+        return g;
+      }
+      window.HN_GROUP = location.hash === "#nextgen" ? "nextgen" : "church";
+      document.addEventListener("DOMContentLoaded", pick);
+      window.addEventListener("hashchange", function () { pick(); if (window.HomeNewsReload) window.HomeNewsReload(); });
+    })();
+  </script>
   <section class="page-hero ph-sketch" data-symbol="N">
     <h1><span class="nw">사진첩</span></h1>
     <p>사진과 짧은 글로 전하는 공동체의 일상</p>
@@ -40,8 +62,13 @@
     <div class="container">
       <div class="block-head">
         <span class="eyebrow2">ALBUM & NEWS</span>
-        <h2>사진첩</h2>
-        <p>사진과 짧은 글로 전하는 공동체의 일상.</p>
+        <h2 id="albumTitle">교회행사</h2>
+        <p id="albumSub">사진과 짧은 글로 전하는 공동체의 일상.</p>
+      </div>
+      <!-- 교회행사 · 다음세대 행사 둘로 나눔(2026-12-01 목사님). 나누는 기준은 js/home-news.js NEXTGEN_CATS -->
+      <div class="album-tabs" role="tablist">
+        <a href="#church" role="tab" data-g="church">교회행사</a>
+        <a href="#nextgen" role="tab" data-g="nextgen">다음세대 행사</a>
       </div>
       <div class="hn-box" id="hnBox">
         <div class="hn-carousel" id="hnCarousel"><p class="qt-loading">소식을 불러오는 중…</p></div>
@@ -77,7 +104,7 @@
 
   <script src="js/config.js?v=20261120lib"></script>
   <script src="js/bulletins.js?v=20261005member"></script>
-  <script src="js/layout.js?v=20261126album"></script>
+  <script src="js/layout.js?v=20261201tool"></script>
   <script src="js/counsel.js?v=20261010guest"></script>
   <script src="js/main.js?v=20261126word"></script>
   <script src="js/worship-view.js?v=20261018grp"></script>
@@ -85,6 +112,6 @@
   <script src="js/community.js?v=20261020out"></script>
   <script src="js/categories.js?v=20261004board"></script>
   <script src="js/notices.js?v=20261004board"></script>
-  <script src="js/home-news.js?v=20261126album"></script>
+  <script src="js/home-news.js?v=20261201grp"></script>
 </body>
 </html>
