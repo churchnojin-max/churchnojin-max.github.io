@@ -131,12 +131,25 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST만 허용됩니다." }, 405);
   try {
-    if (!ANTHROPIC_API_KEY) return json({ error: "AI 열쇠가 설정되지 않았습니다." }, 500);
     const auth = req.headers.get("Authorization") ?? "";
     const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+    const body = await req.json().catch(() => ({}));
+    // 열쇠 점검(사무실 PC 매일 예약 작업, service_role 만): 무료 토큰 세기로 열쇠가 살아 있는지 + 열쇠 지문(되돌릴 수 없는 해시 앞 12자)
+    if (body?.ping) {
+      if (!SERVICE_KEY || token !== SERVICE_KEY) return json({ error: "권한 없음" }, 401);
+      if (!ANTHROPIC_API_KEY) return json({ ok: false, key_id: "", reason: "열쇠 없음" });
+      const dig = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ANTHROPIC_API_KEY)));
+      const key_id = Array.from(dig).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 12);
+      const r = await fetch("https://api.anthropic.com/v1/messages/count_tokens", {
+        method: "POST",
+        headers: { "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({ model: MODEL, messages: [{ role: "user", content: "점검" }] }),
+      });
+      return json({ ok: r.ok, key_id, status: r.status, reason: r.ok ? "" : (await r.text()).slice(0, 200) });
+    }
+    if (!ANTHROPIC_API_KEY) return json({ error: "AI 열쇠가 설정되지 않았습니다." }, 500);
     if (!token || !(await allowed(token))) return json({ error: "로그인한 교인만 영수증 읽기를 쓸 수 있습니다." }, 401);
 
-    const body = await req.json().catch(() => ({}));
     const images = Array.isArray(body.images) ? body.images : [];
     if (!images.length) return json({ error: "사진이 없습니다." }, 400);
     if (images.length > MAX_IMAGES) return json({ error: `한 번에 ${MAX_IMAGES}장까지 올릴 수 있습니다.` }, 400);
