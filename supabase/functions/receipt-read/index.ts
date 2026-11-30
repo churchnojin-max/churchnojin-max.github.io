@@ -4,6 +4,8 @@
 //  - 로그인한 정회원만(또는 서버 시험용 service_role 열쇠). 한 번에 사진 10장, 장당 5MB까지.
 //  - 비밀키: ANTHROPIC_API_KEY (bulletin-ai 와 같은 것, 추가 설정 없음)
 //  - 사진은 저장하지 않는다(읽기만). 보관은 홈페이지 비공개 보관함에서 따로.
+//  - 긴 영수증(2026-12-01): images 의 한 칸이 {parts:[사진…], kind:"tiles"|"shots"} 이면 그 조각들을 영수증 한 장으로 읽는다.
+//    tiles = 한 사진을 위→아래로 겹치게 자른 조각(연습판 tilesForAI), shots = 긴 영수증을 나눠 찍은 사진들. 조각은 8개까지.
 // ============================================================
 
 const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
@@ -13,6 +15,8 @@ const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const MODEL = "claude-opus-5-5";
 const MAX_IMAGES = 10;
+const MAX_PARTS = 8;        // 영수증 한 장의 조각 수
+const MAX_TOTAL_PARTS = 24; // 한 번 요청의 조각 모두
 const MAX_B64 = 7_000_000; // base64 글자 수(원본 약 5MB)
 
 const ALLOW_ORIGINS = [
@@ -95,7 +99,16 @@ async function allowed(token: string): Promise<boolean> {
   return r.ok && (await r.json().catch(() => false)) === true;
 }
 
-async function readOne(img: { data: string; media_type: string }) {
+type Img = { data: string; media_type: string };
+type Job = { parts: Img[]; kind: string };
+function askText(job: Job): string {
+  if (job.parts.length < 2) return "이 영수증을 읽어 주세요.";
+  return job.kind === "shots"
+    ? `이 사진 ${job.parts.length}장은 긴 영수증 한 장을 위에서 아래로 나눠 찍은 것입니다. 사진끼리 겹치는 줄은 한 번만 보고, 영수증 하나로 읽어 주세요(receipts 에 하나만).`
+    : `이 사진 ${job.parts.length}장은 긴 영수증 한 장을 위에서 아래로 차례로 나눈 조각입니다. 조각끼리 조금씩 겹치니 겹친 줄은 한 번만 보고, 영수증 하나로 읽어 주세요.`;
+}
+
+async function readOne(job: Job) {
   const body = JSON.stringify({
     model: MODEL,
     max_tokens: 6000,
@@ -103,8 +116,8 @@ async function readOne(img: { data: string; media_type: string }) {
     fallbacks: "default",
     system: SYSTEM,
     messages: [{ role: "user", content: [
-      { type: "image", source: { type: "base64", media_type: img.media_type, data: img.data } },
-      { type: "text", text: "이 영수증을 읽어 주세요." },
+      ...job.parts.map((img) => ({ type: "image", source: { type: "base64", media_type: img.media_type, data: img.data } })),
+      { type: "text", text: askText(job) },
     ] }],
   });
   let last = "";
@@ -135,11 +148,11 @@ async function readOne(img: { data: string; media_type: string }) {
 }
 
 // 제미나이는 마지막 수단(12/1 목사님: "항상 클로드 먼저, 제미나이는 최후 수단") — 클로드가 실패했을 때만
-async function readGemini(img: { data: string; media_type: string }) {
+async function readGemini(job: Job) {
   if (!GEMINI_API_KEY) return null;
   const body = JSON.stringify({
     system_instruction: { parts: [{ text: SYSTEM + "\n\n출력은 JSON 하나만: " + JSON.stringify(SCHEMA) }] },
-    contents: [{ role: "user", parts: [{ inline_data: { mime_type: img.media_type, data: img.data } }, { text: "이 영수증을 읽어 주세요." }] }],
+    contents: [{ role: "user", parts: [...job.parts.map((img) => ({ inline_data: { mime_type: img.media_type, data: img.data } })), { text: askText(job) }] }],
     generationConfig: { responseMimeType: "application/json", temperature: 0 },
   });
   for (const mdl of ["gemini-3.5-flash", "gemini-3.5-flash-lite"]) {
@@ -159,7 +172,7 @@ async function readGemini(img: { data: string; media_type: string }) {
   return null;
 }
 
-async function readAny(img: { data: string; media_type: string }) {
+async function readAny(img: Job) {
   if (ANTHROPIC_API_KEY) {
     const c: any = await readOne(img);
     if (!c.error && !(c.receipts?.length === 0 && /끊겼|거절|해석/.test(c.note ?? ""))) return { ...c, engine: "claude" };
@@ -199,13 +212,20 @@ Deno.serve(async (req) => {
     if (!images.length) return json({ error: "사진이 없습니다." }, 400);
     if (images.length > MAX_IMAGES) return json({ error: `한 번에 ${MAX_IMAGES}장까지 올릴 수 있습니다.` }, 400);
     const okType = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    const okImg = (im: any) => typeof im?.data === "string" && okType.includes(im?.media_type) && im.data.length <= MAX_B64;
+    const clean = (im: any): Img => ({ data: im.data.replace(/^data:[^,]+,/, ""), media_type: im.media_type });
+    // 한 칸 = 사진 한 장(예전 모양) 또는 {parts:[…], kind} (긴 영수증 조각·나눠 찍은 사진)
+    const jobs: Job[] = [];
     for (const im of images) {
-      if (typeof im?.data !== "string" || !okType.includes(im?.media_type) || im.data.length > MAX_B64) {
-        return json({ error: "사진 형식(jpg·png)이나 크기(5MB)를 확인해 주세요." }, 400);
+      const parts = Array.isArray(im?.parts) ? im.parts : [im];
+      if (!parts.length || parts.length > MAX_PARTS || !parts.every(okImg)) {
+        return json({ error: `사진 형식(jpg·png)·크기(5MB)·조각 수(${MAX_PARTS}개)를 확인해 주세요.` }, 400);
       }
+      jobs.push({ parts: parts.map(clean), kind: im?.kind === "shots" ? "shots" : "tiles" });
     }
+    if (jobs.reduce((s, j) => s + j.parts.length, 0) > MAX_TOTAL_PARTS) return json({ error: `한 번에 조각 ${MAX_TOTAL_PARTS}개까지 보낼 수 있습니다.` }, 400);
     // 여러 장은 동시에 읽는다(한 장이 실패해도 나머지는 돌려줌)
-    const results = await Promise.all(images.map((im: any) => readAny({ data: im.data.replace(/^data:[^,]+,/, ""), media_type: im.media_type })));
+    const results = await Promise.all(jobs.map((j) => readAny(j)));
     return json({ results });
   } catch (e) {
     console.error(e);
