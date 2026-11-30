@@ -7,6 +7,7 @@
 // ============================================================
 
 const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
+const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";   // 클로드가 실패할 때만 쓰는 마지막 수단
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -125,6 +126,42 @@ async function readOne(img: { data: string; media_type: string }) {
   return { receipts: [], note: "지금 읽을 수 없습니다. 잠시 뒤 다시 시도하거나 손으로 넣어 주세요.", error: last };
 }
 
+// 제미나이는 마지막 수단(12/1 목사님: "항상 클로드 먼저, 제미나이는 최후 수단") — 클로드가 실패했을 때만
+async function readGemini(img: { data: string; media_type: string }) {
+  if (!GEMINI_API_KEY) return null;
+  const body = JSON.stringify({
+    system_instruction: { parts: [{ text: SYSTEM + "\n\n출력은 JSON 하나만: " + JSON.stringify(SCHEMA) }] },
+    contents: [{ role: "user", parts: [{ inline_data: { mime_type: img.media_type, data: img.data } }, { text: "이 영수증을 읽어 주세요." }] }],
+    generationConfig: { responseMimeType: "application/json", temperature: 0 },
+  });
+  for (const mdl of ["gemini-3.5-flash", "gemini-3.5-flash-lite"]) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${mdl}:generateContent`, {
+        method: "POST", headers: { "x-goog-api-key": GEMINI_API_KEY, "content-type": "application/json" }, body,
+      });
+      if (!r.ok) continue;
+      const d = await r.json();
+      const text = (d?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p?.text || "").join("");
+      const o = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ""));
+      if (!Array.isArray(o?.receipts)) continue;
+      o.receipts = o.receipts.map((x: any) => ({ ...x, total: Math.round(Number(String(x?.total ?? 0).replace(/[^\d.-]/g, "")) || 0) }));
+      return { ...o, model: mdl };
+    } catch (_) { /* 다음 모델 */ }
+  }
+  return null;
+}
+
+async function readAny(img: { data: string; media_type: string }) {
+  if (ANTHROPIC_API_KEY) {
+    const c: any = await readOne(img);
+    if (!c.error && !(c.receipts?.length === 0 && /끊겼|거절|해석/.test(c.note ?? ""))) return { ...c, engine: "claude" };
+    const g = await readGemini(img);
+    return g ? { ...g, engine: "gemini", claude_error: c.error ?? c.note } : { ...c, engine: "claude" };
+  }
+  const g = await readGemini(img);
+  return g ? { ...g, engine: "gemini", claude_error: "클로드 열쇠 없음" } : { receipts: [], note: "AI 열쇠가 없습니다. 손으로 넣어 주세요.", engine: "" };
+}
+
 Deno.serve(async (req) => {
   const cors = corsHeaders(req.headers.get("Origin") ?? "");
   const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -147,7 +184,7 @@ Deno.serve(async (req) => {
       });
       return json({ ok: r.ok, key_id, status: r.status, reason: r.ok ? "" : (await r.text()).slice(0, 200) });
     }
-    if (!ANTHROPIC_API_KEY) return json({ error: "AI 열쇠가 설정되지 않았습니다." }, 500);
+    if (!ANTHROPIC_API_KEY && !GEMINI_API_KEY) return json({ error: "AI 열쇠가 설정되지 않았습니다." }, 500);
     if (!token || !(await allowed(token))) return json({ error: "로그인한 교인만 영수증 읽기를 쓸 수 있습니다." }, 401);
 
     const images = Array.isArray(body.images) ? body.images : [];
@@ -160,7 +197,7 @@ Deno.serve(async (req) => {
       }
     }
     // 여러 장은 동시에 읽는다(한 장이 실패해도 나머지는 돌려줌)
-    const results = await Promise.all(images.map((im: any) => readOne({ data: im.data.replace(/^data:[^,]+,/, ""), media_type: im.media_type })));
+    const results = await Promise.all(images.map((im: any) => readAny({ data: im.data.replace(/^data:[^,]+,/, ""), media_type: im.media_type })));
     return json({ results });
   } catch (e) {
     console.error(e);
