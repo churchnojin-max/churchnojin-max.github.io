@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>재정부 전산화 연습판 | 노진교회</title>
+<!-- 2026-11-30 목사님 요청: 재정부 일(영수증 청구·결재·지급·헌금 계수·예산·장부)을 홈페이지 안에서.
+     이 파일은 '미리 보는 틀' — 자료는 이 브라우저(localStorage)에만 저장되고 홈페이지 자료는 건드리지 않는다. -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<style>
+:root{--g:#1A3A2F;--cream:#F6F4EB;--gold:#BFA06C;--red:#b3402f;--ok:#2f7a4a;--line:#ddd7c6;--mut:#6b6b62}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Noto Sans KR","Apple SD Gothic Neo",sans-serif;background:var(--cream);color:#222;font-size:17px}
+header{background:var(--g);color:#fff;padding:14px 18px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+header h1{font-size:20px;margin:0}
+header .who{font-size:15px}
+header select{font-size:15px;padding:4px 6px}
+.demo{background:#fff3cd;color:#6a4b00;padding:6px 18px;font-size:14px}
+nav{display:flex;flex-wrap:wrap;gap:4px;padding:10px 12px 0;border-bottom:2px solid var(--g);background:#fff}
+nav button{border:0;background:#eee9da;padding:10px 14px;font-size:16px;border-radius:8px 8px 0 0;cursor:pointer}
+nav button.on{background:var(--g);color:#fff}
+nav .badge{background:var(--red);color:#fff;border-radius:10px;padding:0 7px;font-size:13px;margin-left:4px}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+h2{font-size:19px;margin:0 0 10px;color:var(--g)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:middle}
+th{background:#f3efe2;font-weight:600}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+input,select,textarea{font-size:16px;padding:6px 8px;border:1px solid #bbb;border-radius:6px;font-family:inherit}
+input.amt{width:120px;text-align:right}
+.btn{background:var(--g);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:16px;cursor:pointer}
+.btn.gold{background:var(--gold)}
+.btn.red{background:var(--red)}
+.btn.line{background:#fff;color:var(--g);border:1px solid var(--g)}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+.mut{color:var(--mut);font-size:14px}
+.warn{color:var(--red);font-weight:600}
+.okc{color:var(--ok);font-weight:600}
+.tot{font-size:22px;font-weight:700;color:var(--g)}
+.thumb{width:54px;height:54px;object-fit:cover;border-radius:6px;border:1px solid var(--line);cursor:zoom-in}
+.st{display:inline-block;padding:2px 9px;border-radius:12px;font-size:13px;color:#fff}
+.st.s1{background:#8a7a4a}.st.s2{background:#3d6d8a}.st.s3{background:#6a4a8a}.st.s4{background:var(--ok)}.st.s9{background:var(--red)}
+.steps{display:flex;gap:6px;flex-wrap:wrap;font-size:13px;margin-top:6px}
+.steps span{padding:2px 8px;border-radius:10px;background:#eee}
+.steps span.done{background:#d7ead9;color:#1d5a30}
+.bar{height:14px;background:#eee;border-radius:7px;overflow:hidden;min-width:120px}
+.bar i{display:block;height:100%;background:var(--g)}
+.bar i.over{background:var(--red)}
+.bar i.hi{background:var(--gold)}
+.drop{border:2px dashed var(--gold);border-radius:10px;padding:22px;text-align:center;background:#fffdf6;cursor:pointer}
+.sig{height:34px;vertical-align:middle}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:9}
+.modal .box{background:#fff;border-radius:12px;padding:18px;max-width:92vw;max-height:92vh;overflow:auto}
+canvas.pad{border:1px solid #999;border-radius:6px;touch-action:none;background:#fff}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.kpi div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
+.kpi b{display:block;font-size:21px;color:var(--g)}
+@media (max-width:600px){body{font-size:16px}th,td{padding:5px 3px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>⛪ 노진교회 재정부</h1>
+  <div class="who">연습용 사용자:
+    <select id="who">
+      <option value="m1">김은혜 (교육부 교사 · 일반 성도)</option>
+      <option value="m2">이믿음 (선교부 · 일반 성도)</option>
+      <option value="f1">박충성 (재정부 회계)</option>
+      <option value="f2">최성실 (재정부 · 헌금 계수)</option>
+      <option value="p">담임목사 (최종 결재)</option>
+    </select>
+  </div>
+</header>
+<div class="demo">연습판입니다 — 여기서 넣은 자료는 이 컴퓨터 브라우저에만 남고, 실제 홈페이지·재정 자료에는 들어가지 않습니다. <button class="btn line" style="padding:2px 8px;font-size:13px" id="reset">연습 자료 처음으로</button></div>
+<nav id="tabs"></nav>
+<main id="main"></main>
+
+<script>
+"use strict";
+// ───────── 연습 자료 ─────────
+const USERS = {
+  m1:{name:"김은혜",role:"member",dept:"교육부"},
+  m2:{name:"이믿음",role:"member",dept:"선교부"},
+  f1:{name:"박충성",role:"finance",dept:"재정부"},
+  f2:{name:"최성실",role:"finance",dept:"재정부"},
+  p:{name:"담임목사",role:"pastor",dept:"당회"}
+};
+const KEY = "nojin_finance_demo_v1";
+function seed(){
+  return {
+    year: 2027,
+    budget: [ // 부서 · 항목 · 예산
+      {dept:"예배부",item:"예배 용품·성찬",amt:3000000},
+      {dept:"교육부",item:"주일학교 교재·간식",amt:4800000},
+      {dept:"교육부",item:"여름 성경학교",amt:3000000},
+      {dept:"선교부",item:"선교사 후원",amt:12000000},
+      {dept:"선교부",item:"전도 용품",amt:1200000},
+      {dept:"구제부",item:"이웃 돕기",amt:3600000},
+      {dept:"관리부",item:"시설 수리·관리",amt:6000000},
+      {dept:"관리부",item:"차량 유지(주유·보험)",amt:4200000},
+      {dept:"친교부",item:"식사·친교",amt:3600000},
+      {dept:"행정",item:"사무·통신·인쇄",amt:2400000},
+      {dept:"목회",item:"목회 활동비(주유·차량·도서)",amt:6000000}
+    ],
+    claims: [ // 예시 — 이미 지급까지 끝난 청구 하나
+      {id:"C-0001",who:"m2",dept:"선교부",item:"전도 용품",title:"11월 노방전도 물티슈",account:"농협 302-****-1234 이믿음",
+       lines:[{date:"2027-01-10",store:"다이소 시화점",amt:48000,img:null,hash:"x1"}],
+       status:4,log:[{t:"2027-01-11 09:10",who:"이믿음",act:"제출"},{t:"2027-01-12 20:02",who:"박충성",act:"재정부 확인",sig:null},{t:"2027-01-13 07:40",who:"담임목사",act:"최종 결재",sig:null},{t:"2027-01-14 10:05",who:"박충성",act:"지급 완료 (계좌이체)"}],
+       paidAt:"2027-01-14"}
+    ],
+    offerings: [], // 헌금 계수 기록
+    ledger: [ // 장부: in(수입)/out(지출)
+      {date:"2027-01-01",kind:"in",cat:"이월금",memo:"2026년 이월",amt:8500000,ref:null},
+      {date:"2027-01-14",kind:"out",cat:"선교부 · 전도 용품",memo:"C-0001 이믿음 — 11월 노방전도 물티슈",amt:48000,ref:"C-0001"}
+    ],
+    seq: 1
+  };
+}
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)) || seed(); } catch(e){ S = seed(); }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ alert("브라우저 저장 공간이 모자랍니다(연습판 한계). '연습 자료 처음으로'를 눌러 주세요."); } }
+const $ = s => document.querySelector(s);
+const won = n => (Math.round(n)||0).toLocaleString("ko-KR") + "원";
+const esc = s => String(s??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const now = () => { const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); };
+const today = () => now().slice(0,10);
+let ME = "m1", TAB = "claim";
+const STATUS = {1:"제출됨 · 재정부 확인 기다림",2:"재정부 확인 · 담임목사 결재 기다림",3:"결재 완료 · 지급 기다림",4:"지급 완료",9:"반려"};
+const sumLines = c => c.lines.reduce((a,l)=>a+(+l.amt||0),0);
+// 예산 집행 = 결재 완료(3)·지급 완료(4)된 청구 합계 / 진행 중(1·2)은 '예정'
+function spent(dept,item){
+  let done=0, pend=0;
+  for (const c of S.claims){ if(c.dept!==dept||c.item!==item) continue; const s=sumLines(c);
+    if(c.status===3||c.status===4) done+=s; else if(c.status===1||c.status===2) pend+=s; }
+  return {done,pend};
+}
+
+// ───────── 탭 ─────────
+function tabs(){
+  const r = USERS[ME].role;
+  const wait = S.claims.filter(c => (r==="finance" && (c.status===1||c.status===3)) || (r==="pastor" && c.status===2)).length;
+  const list = [["claim","🧾 영수증 청구"],["mine","📋 내 청구"]];
+  if (r!=="member") list.push(["approve","✍️ 결재함"+(wait?`<span class="badge">${wait}</span>`:"")],["offer","💰 헌금 계수"],["ledger","📒 장부·결산"]);
+  list.push(["budget","📊 예산 현황"]);
+  if (!list.some(t=>t[0]===TAB)) TAB="claim";
+  $("#tabs").innerHTML = list.map(([k,l])=>`<button data-t="${k}" class="${k===TAB?"on":""}">${l}</button>`).join("");
+}
+$("#tabs").onclick = e => { const b=e.target.closest("button"); if(!b) return; TAB=b.dataset.t; render(); };
+$("#who").onchange = e => { ME=e.target.value; render(); };
+$("#reset").onclick = () => { if(confirm("연습 자료를 처음 상태로 돌릴까요?")){ S=seed(); save(); DRAFT=null; render(); } };
+function render(){ tabs(); ({claim:vClaim,mine:vMine,approve:vApprove,offer:vOffer,budget:vBudget,ledger:vLedger})[TAB](); }
+
+// ───────── 1. 영수증 청구 ─────────
+let DRAFT = null;
+function newDraft(){ const u=USERS[ME]; const first=S.budget.find(b=>b.dept===u.dept)||S.budget[0];
+  return {dept:first.dept,item:first.item,title:"",account:localStorage.getItem("acct_"+ME)||"",lines:[]}; }
+function vClaim(){
+  if(!DRAFT || DRAFT.owner!==ME){ DRAFT=newDraft(); DRAFT.owner=ME; }
+  const d=DRAFT, tot=sumLines(d), sp=spent(d.dept,d.item), b=S.budget.find(x=>x.dept===d.dept&&x.item===d.item)||{amt:0};
+  const left=b.amt-sp.done-sp.pend;
+  const opts=S.budget.map((x,i)=>`<option value="${i}" ${x.dept===d.dept&&x.item===d.item?"selected":""}>${esc(x.dept)} · ${esc(x.item)}</option>`).join("");
+  $("#main").innerHTML = `
+  <div class="card"><h2>1. 어디에 쓴 돈인가요?</h2>
+    <div class="row"><label>예산 항목 <select id="c_budget">${opts}</select></label></div>
+    <div class="row mut">이 항목 남은 예산: <b class="${left-tot<0?"warn":""}">${won(left)}</b> (예산 ${won(b.amt)} · 지급/결재 ${won(sp.done)} · 결재 중 ${won(sp.pend)})</div>
+    <div class="row"><label>무엇에 썼나요 <input id="c_title" size="34" placeholder="예: 12월 주일학교 간식" value="${esc(d.title)}"></label></div>
+    <div class="row"><label>받을 계좌 <input id="c_acct" size="34" placeholder="은행 계좌번호 예금주" value="${esc(d.account)}"></label><span class="mut">한 번 넣으면 다음에 저절로 채워집니다</span></div>
+  </div>
+  <div class="card"><h2>2. 영수증 사진 올리기</h2>
+    <div class="drop" id="drop">📷 여기를 눌러 영수증 사진을 고르세요 (여러 장 한꺼번에 가능)<br><span class="mut">휴대폰에서는 바로 사진을 찍을 수 있습니다 · 날짜·상호·금액을 저절로 읽습니다</span></div>
+    <input type="file" id="file" accept="image/*,.heic,.heif" multiple hidden>
+    <label class="mut" style="display:block;margin-top:8px"><input type="checkbox" id="oneRcp"> 이번에 고르는 사진들은 <b>영수증 한 장</b>입니다 <span class="mut">(식당 영수증처럼 길어서 2~3번 나눠 찍은 경우)</span></label>
+    <div id="ocrmsg" class="mut" style="margin-top:8px"></div>
+    <table style="margin-top:10px"><thead><tr><th>사진</th><th>날짜</th><th>상호·내용</th><th class="num">금액</th><th></th></tr></thead>
+    <tbody id="lines">${d.lines.map((l,i)=>`<tr>
+      <td>${l.img?`<img class="thumb" src="${l.img}" data-zoom="${i}">`:"<span class='mut'>없음</span>"}</td>
+      <td><input data-k="date" data-i="${i}" value="${esc(l.date)}" size="10" placeholder="2027-01-01"></td>
+      <td><input data-k="store" data-i="${i}" value="${esc(l.store)}" size="20"> ${l.dup?`<div class="warn">⚠ ${esc(l.dup)}</div>`:""}${l.raw?`<div class="mut">읽은 글: ${esc(l.raw)}</div>`:""}</td>
+      <td class="num"><input class="amt" data-k="amt" data-i="${i}" value="${l.amt||""}" inputmode="numeric">${l.unsure?`<div class="warn">금액 확인해 주세요</div>`:""}</td>
+      <td><button class="btn red" data-del="${i}" style="padding:4px 9px">빼기</button></td></tr>`).join("")
+      || `<tr><td colspan="5" class="mut">아직 올린 영수증이 없습니다. 사진 없이 손으로 넣으려면 아래 [줄 더하기].</td></tr>`}</tbody></table>
+    <div class="row"><button class="btn line" id="addline">＋ 줄 더하기 (영수증 없는 지출)</button></div>
+  </div>
+  <div class="card"><h2>3. 청구하기</h2>
+    <div class="row">청구 금액 합계 <span class="tot" id="tot">${won(tot)}</span> <span class="mut">(${d.lines.length}건)</span></div>
+    ${left-tot<0?`<div class="warn">⚠ 이 항목 예산을 ${won(tot-left)} 넘습니다. 그래도 청구할 수 있고, 재정부·담임목사님께 표시됩니다.</div>`:""}
+    <div class="row"><button class="btn gold" id="submit" ${d.lines.length&&d.title&&d.account?"":"disabled"}>청구서 제출 (재정부로)</button>
+    <span class="mut">${!d.title?"무엇에 썼는지 적어 주세요. ":""}${!d.account?"받을 계좌를 적어 주세요. ":""}${!d.lines.length?"영수증을 올려 주세요.":""}</span></div>
+  </div>`;
+  $("#c_budget").onchange=e=>{const b=S.budget[+e.target.value]; d.dept=b.dept; d.item=b.item; vClaim();};
+  $("#c_title").oninput=e=>{d.title=e.target.value; toggleSubmit();};
+  $("#c_acct").oninput=e=>{d.account=e.target.value; toggleSubmit();};
+  $("#drop").onclick=()=>$("#file").click();
+  $("#file").onchange=e=>{ const one=$("#oneRcp").checked; readReceipts([...e.target.files], one); e.target.value=""; $("#oneRcp").checked=false; };
+  $("#addline").onclick=()=>{d.lines.push({date:today(),store:"",amt:0,img:null}); vClaim();};
+  $("#lines").oninput=e=>{const t=e.target; if(t.dataset.k){ const l=d.lines[+t.dataset.i]; l[t.dataset.k]= t.dataset.k==="amt"? +String(t.value).replace(/[^\d]/g,"") : t.value; if(t.dataset.k==="amt") l.unsure=false; $("#tot").textContent=won(sumLines(d)); }};
+  $("#lines").onchange=()=>vClaim();
+  $("#lines").onclick=e=>{ if(e.target.dataset.del!==undefined){ d.lines.splice(+e.target.dataset.del,1); vClaim(); } if(e.target.dataset.zoom!==undefined) zoom(d.lines[+e.target.dataset.zoom].img); };
+  $("#submit").onclick=submitClaim;
+}
+function toggleSubmit(){ const d=DRAFT; $("#submit").disabled=!(d.lines.length&&d.title&&d.account); }
+
+// 영수증 읽기: 사진을 줄이고(저장용) → Tesseract 로 글자 읽기 → 날짜·상호·합계 금액 찾기 → 같은 영수증 두 번 올렸는지 확인
+// ── 휴대폰 사진 줄이기 (2026-11-30 목사님: 10~20MB 사진을 그대로 올리지 않게) ──
+// 클로드가 그림을 읽는 최대 크기(긴 쪽 1568픽셀·약 115만 화소)에 맞춰 줄이고 JPEG 로 바꾼다.
+// 더 크게 보내도 클로드 쪽에서 이 크기로 줄이므로 글씨 읽기는 같고, 올리는 시간·저장 공간만 준다.
+// 휴대폰 사진의 돌아간 방향(EXIF)은 바로 세운다. 아이폰 HEIC 는 휴대폰 브라우저가 올릴 때 JPEG 로 바꿔 준다.
+const AI_MAX_EDGE=1568, AI_MAX_PIXELS=1150000, AI_MAX_BYTES=1500000;
+async function decodeImage(file){
+  try{ return await createImageBitmap(file,{imageOrientation:"from-image"}); }
+  catch(e){ return await new Promise((res,rej)=>{ const u=URL.createObjectURL(file), im=new Image(); im.onload=()=>res(im); im.onerror=()=>rej(new Error("decode")); im.src=u; }); }
+}
+async function optimizeForAI(file){
+  const bmp=await decodeImage(file);
+  const W=bmp.width, H=bmp.height;
+  const k=Math.min(1, AI_MAX_EDGE/Math.max(W,H), Math.sqrt(AI_MAX_PIXELS/(W*H)));
+  const c=document.createElement("canvas"); c.width=Math.round(W*k); c.height=Math.round(H*k);
+  const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.imageSmoothingQuality="high"; g.drawImage(bmp,0,0,c.width,c.height);
+  const url=jpegUnder(c);
+  const tl=tilesForAI(bmp);
+  const parts=tl||[{b64:url.split(",")[1], w:c.width, h:c.height}];
+  const bytes=parts.reduce((s,p)=>s+Math.round(p.b64.length*0.75),0);
+  return {dataUrl:url, b64:url.split(",")[1], parts, bytes, w:c.width, h:c.height, origBytes:file.size, origW:W, origH:H};
+}
+function jpegUnder(c){ let q=0.85, url=c.toDataURL("image/jpeg",q); while(url.length*0.75>AI_MAX_BYTES && q>0.5){ q-=0.1; url=c.toDataURL("image/jpeg",q); } return url; }
+// ── 긴 영수증 (2026-12-01 목사님: 식당 영수증처럼 긴 것) ──
+// 사진에서 밝은 종이 부분을 찾아 잘라 보고, 종이가 폭보다 2.5배 넘게 길면 위→아래로 조금씩 겹치는 조각(최대 8)으로 나눠
+// 글씨를 덜 줄인 채 보낸다. 서버(receipt-read)는 조각들을 영수증 한 장으로 읽는다. 시험: 긴영수증시험\ (파이썬 같은 셈)
+function cropPaper(bmp){
+  const W=bmp.width, H=bmp.height, s=400/Math.max(W,H);
+  const w=Math.max(1,Math.round(W*s)), h=Math.max(1,Math.round(H*s));
+  const c=document.createElement("canvas"); c.width=w; c.height=h; const g=c.getContext("2d"); g.drawImage(bmp,0,0,w,h);
+  const d=g.getImageData(0,0,w,h).data, L=new Uint8Array(w*h);
+  for(let i=0;i<w*h;i++) L[i]=(d[i*4]*0.299+d[i*4+1]*0.587+d[i*4+2]*0.114)|0;
+  const sorted=Array.from(L).sort((a,b)=>a-b), med=sorted[(sorted.length*0.5)|0], hi=sorted[(sorted.length*0.98)|0], thr=med+(hi-med)*0.5;
+  const cols=new Array(w).fill(0), rows=new Array(h).fill(0);
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++) if(L[y*w+x]>thr){ cols[x]++; rows[y]++; }
+  const xs=[]; for(let x=0;x<w;x++) if(cols[x]>h*0.15) xs.push(x);
+  const ys=[]; for(let y=0;y<h;y++) if(rows[y]>Math.max(3,xs.length*0.3)) ys.push(y);
+  const all={x:0,y:0,w:W,h:H};
+  if(!xs.length||!ys.length) return all;
+  const x0=xs[0], x1=xs[xs.length-1]+1, y0=ys[0], y1=ys[ys.length-1]+1;
+  if((x1-x0)*(y1-y0)>0.85*w*h || (x1-x0)<w*0.08) return all;
+  const p=0.03*Math.max(w,h);
+  const bx=Math.max(0,Math.round((x0-p)/s)), by=Math.max(0,Math.round((y0-p)/s));
+  return {x:bx, y:by, w:Math.min(W,Math.round((x1+p)/s))-bx, h:Math.min(H,Math.round((y1+p)/s))-by};
+}
+function tilesForAI(bmp){
+  let b; try{ b=cropPaper(bmp); }catch(e){ return null; }
+  const vert=b.h>=b.w, Lng=vert?b.h:b.w, Sh=vert?b.w:b.h;
+  if(!vert || !Sh || Lng/Sh<=2.5) return null;              // 보통 영수증은 지금처럼 통째로. 가로로 긴 캡처도 통째로(자르면 글줄이 끊김)
+  const k=Math.min(1, 900/Sh), across=Math.round(Sh*k), along=Math.round(Lng*k);
+  let th=Math.round(across*1.4); const ov=Math.round(th*0.12);
+  let n=Math.ceil((along-ov)/(th-ov)); if(n>8){ n=8; th=Math.ceil((along+ov*(n-1))/n); }
+  const step=n>1?(along-th)/(n-1):0, out=[];
+  for(let i=0;i<n;i++){
+    const top=Math.round(i*step), len=Math.min(th, along-top);
+    let cw=vert?across:len, ch=vert?len:across;
+    const kk=Math.min(1, AI_MAX_EDGE/Math.max(cw,ch), Math.sqrt(AI_MAX_PIXELS/(cw*ch))); cw=Math.round(cw*kk); ch=Math.round(ch*kk);
+    const c=document.createElement("canvas"); c.width=cw; c.height=ch;
+    const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,cw,ch); g.imageSmoothingQuality="high";
+    if(vert) g.drawImage(bmp, b.x, b.y+top/k, b.w, len/k, 0,0,cw,ch);
+    else     g.drawImage(bmp, b.x+top/k, b.y, len/k, b.h, 0,0,cw,ch);
+    out.push({b64:jpegUnder(c).split(",")[1], w:cw, h:ch});
+  }
+  return out;
+}
+const kb=n=>n>=1048576?(n/1048576).toFixed(1)+"MB":Math.round(n/1024)+"KB";
+// AI 읽기 주소: 실제 홈페이지에서는 로그인한 교인의 열쇠로 receipt-read 함수를 부른다. 연습판에서는 시험 때만 넣어 준다.
+// groups: 영수증 하나마다 [{b64}...] (조각 또는 나눠 찍은 사진). 조각이 하나면 예전 모양 그대로 보낸다.
+async function aiRead(groups, kinds){
+  const api=window.RECEIPT_API; if(!api) return null;
+  const items=groups.map((g,i)=>g.length===1?{data:g[0].b64,media_type:"image/jpeg"}:{kind:kinds[i]||"tiles",parts:g.map(p=>({data:p.b64,media_type:"image/jpeg"}))});
+  // 서버는 한 번에 영수증 10장·조각 모두 24개까지 → 넘으면 나눠 동시에 보냄
+  const chunks=[]; let cur=[], np=0;
+  items.forEach(it=>{ const n=it.parts?it.parts.length:1; if(cur.length&&(cur.length>=10||np+n>24)){ chunks.push(cur); cur=[]; np=0; } cur.push(it); np+=n; });
+  if(cur.length) chunks.push(cur);
+  const parts=await Promise.all(chunks.map(async ch=>{
+    const r=await fetch(api.url,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+api.token},body:JSON.stringify({images:ch})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok||!d.results) throw new Error(d.error||("HTTP "+r.status));
+    return d.results;
+  }));
+  return parts.flat();
+}
+// oneReceipt: 고른 사진 모두가 영수증 한 장(길어서 나눠 찍음)
+async function readReceipts(files, oneReceipt){
+  const msg=$("#ocrmsg");
+  const opt=[];
+  for(let k=0;k<files.length;k++){
+    msg.innerHTML=`📐 ${k+1}/${files.length}번째 사진 크기 맞추는 중…`;
+    try{ opt.push(await optimizeForAI(files[k])); }
+    catch(e){ opt.push(null); }
+  }
+  const sizeNote=opt.map((o,i)=>o?`${files[i].name}: ${kb(o.origBytes)} → ${kb(o.bytes)}${o.parts.length>1?` (긴 영수증 ${o.parts.length}조각)`:""}`:`${files[i].name}: 열 수 없는 사진`).join(" · ");
+  // 영수증 묶음: 보통은 사진 한 장 = 영수증 하나, '영수증 한 장' 표시면 고른 사진 모두 = 하나
+  const groups=[];   // {idx:[파일 번호], parts:[조각], kind}
+  if(oneReceipt && files.length>1){
+    const idx=opt.map((o,k)=>o?k:-1).filter(k=>k>=0);
+    let parts=[]; idx.forEach(k=>parts.push(...opt[k].parts));
+    if(parts.length>8) parts=idx.map(k=>({b64:opt[k].b64}));   // 조각이 너무 많으면 사진마다 통째 한 장씩
+    if(idx.length) groups.push({idx, parts:parts.slice(0,8), kind:"shots"});
+    opt.forEach((o,k)=>{ if(!o) groups.push({idx:[k], parts:null}); });
+  } else opt.forEach((o,k)=>groups.push({idx:[k], parts:o?o.parts:null, kind:"tiles"}));
+  let ai=null, aiErr="";
+  const good=groups.filter(g=>g.parts);
+  if(window.RECEIPT_API && good.length){
+    const nT=good.reduce((s,g)=>s+g.parts.length,0);
+    msg.innerHTML=`🤖 클로드가 영수증 ${good.length}장을 읽는 중…${nT>good.length?" (긴 영수증은 나눠서 읽어 조금 더 걸립니다)":""} (보통 10~20초)`;
+    try{ ai=await aiRead(good.map(g=>g.parts), good.map(g=>g.kind)); }catch(e){ aiErr=e.message; }
+  }
+  let gi=0;
+  for(let n=0;n<groups.length;n++){
+    const G=groups[n], k=G.idx[0], o=opt[k];
+    if(!o){ DRAFT.lines.push({date:today(),store:"",amt:0,img:null,unsure:true,dup:"사진을 열 수 없습니다(아이폰 HEIC 라면 휴대폰에서 바로 올려 주세요)"}); continue; }
+    const img=await shrink(dataURLtoBlob(o.dataUrl),900);
+    let hash=await fileHash(files[k]);
+    for(let j=1;j<G.idx.length;j++) hash+="+"+(await fileHash(files[G.idx[j]])).slice(0,12);
+    let recs=null;
+    if(ai){ const res=ai[gi]; recs=(res&&res.receipts)||[]; if(!recs.length) recs=[{date:"",store:"",total:0,confidence:"low",note:(res&&res.note)||"읽지 못함"}]; }
+    else {
+      msg.innerHTML=`🔎 ${n+1}/${groups.length}번째 영수증 읽는 중(무료 방식)…`;
+      let text=""; try{ if(window.Tesseract){ for(const kk of G.idx){ const r=await Tesseract.recognize(opt[kk].dataUrl,"kor+eng"); text+=(r.data.text||"")+"\n"; } } }catch(e){}
+      const p=parseReceipt(text); recs=[{date:p.date||"",store:p.store||"",total:p.amt||0,confidence:(!p.amt||p.unsure)?"low":"medium",note:p.rawAmt||""}];
+    }
+    if(G.idx.length>1) recs.forEach(rc=>{ rc.note=[`사진 ${G.idx.length}장을 영수증 한 장으로 읽음`,rc.note].filter(Boolean).join(" · "); });
+    gi++;
+    recs.forEach((rc,ri)=>{
+      const line={date:rc.date||today(),store:rc.store||"",amt:+rc.total||0,img,hash:ri?hash+"#"+ri:hash,raw:[rc.items,rc.payment,rc.card_last4?("카드 끝 "+rc.card_last4):"",rc.note].filter(Boolean).join(" · "),unsure:!rc.total||rc.confidence==="low"};
+      const dup=findDup(line); if(dup) line.dup=dup;
+      DRAFT.lines.push(line);
+    });
+    vClaim();
+  }
+  vClaim();
+  const nGem=ai?ai.filter(r=>r&&r.engine==="gemini").length:0;
+  $("#ocrmsg").innerHTML=`✅ ${files.length}장 읽기 끝 (${ai?("클로드로 읽음"+(nGem?` — ${nGem}장은 클로드가 안 돼 제미나이로 읽음`:"")):"무료 방식으로 읽음"+(aiErr?" — 클로드 읽기 실패: "+esc(aiErr):"")}). <b>금액이 맞는지 꼭 한 번 보시고</b> 틀리면 칸을 눌러 고쳐 주세요.<br><span class="mut">사진 크기: ${esc(sizeNote)}</span>`;
+}
+function dataURLtoBlob(u){ const [h,b]=u.split(","); const bin=atob(b); const a=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i); return new Blob([a],{type:h.slice(5).split(";")[0]}); }
+function parseReceipt(text){
+  const lines=text.split(/\n/).map(s=>s.replace(/\s+/g," ").trim()).filter(Boolean);
+  const out={};
+  const m=text.replace(/\s/g,"").match(/(20\d{2})[.\-\/년](\d{1,2})[.\-\/월](\d{1,2})/) || text.replace(/\s/g,"").match(/(\d{2})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/);
+  if(m){ const y=m[1].length===2?"20"+m[1]:m[1]; const mo=+m[2], da=+m[3]; if(mo>=1&&mo<=12&&da>=1&&da<=31) out.date=`${y}-${String(mo).padStart(2,"0")}-${String(da).padStart(2,"0")}`; }
+  const amtIn=s=>(s.match(/\d{1,3}(?:[,.]\d{3})+|\d{4,8}/g)||[]).map(x=>+x.replace(/[,.]/g,"")).filter(n=>n>=100&&n<10000000);
+  // 금액 찾는 차례: ① 합계·총액·받을/결제/청구 금액 → ② 승인·판매 금액. 가장 큰 수가 아니라 '먼저 나온 것'.
+  // 취소·원거래 줄은 건너뜀(주유소 선결제 15만 원 승인→취소 기록에 속은 일, 2026-11-30 시험)
+  const K1=/(합\s*계|총\s*액|총\s*금\s*액|결\s*제\s*금\s*액|받\s*을\s*금\s*액|청\s*구\s*금\s*액|TOTAL)/i;
+  const K2=/(승\s*인\s*금\s*액|판\s*매\s*금\s*액|카\s*드\s*결\s*제)/i;
+  const SKIP=/(취\s*소|원\s*거\s*래|^\s*[*※])/;
+  const stop=lines.findIndex(s=>/원\s*거\s*래|취\s*소\s*금\s*액/.test(s));
+  const body=stop>0?lines.slice(0,stop):lines;
+  let best=0, bestLine="";
+  for(const K of [K1,K2]){
+    for(let i=0;i<body.length&&!best;i++){ if(!K.test(body[i])||SKIP.test(body[i])) continue;
+      const cand=amtIn(body[i]); const n=cand.length?cand[cand.length-1]:(amtIn(body[i+1]||"")[0]||0);
+      if(n){best=n; bestLine=body[i];} }
+    if(best) break; }
+  if(!best){ const all=amtIn(text); if(all.length){ best=Math.max(...all); out.unsure=true; bestLine="(합계 글자를 못 찾아 가장 큰 금액)"; } }
+  if(best){ out.amt=best; out.rawAmt=bestLine.slice(0,40); }
+  const ms=text.match(/(?:상\s*호|가\s*맹\s*점\s*명|매\s*장\s*명)\s*[:：]?\s*([^\n]+?)(?:\s{2,}|대\s*표|\n|$)/);
+  if(ms&&/[가-힣]{2,}/.test(ms[1])){ out.store=ms[1].replace(/[^가-힣A-Za-z0-9()·&\- ]/g,"").trim().slice(0,24); return out; }
+  const st=lines.find(s=>/[가-힣]{2,}/.test(s) && !/영수증|매출|전표|카드|사업자|대표|주소|전화|TEL|일시|승인|합계|금액/i.test(s));
+  if(st) out.store=st.replace(/[^가-힣A-Za-z0-9()·&\- ]/g,"").trim().slice(0,24);
+  return out;
+}
+function findDup(l){
+  for(const c of S.claims){ if(c.status===9) continue;
+    for(const x of c.lines){
+      if(l.hash && x.hash===l.hash) return `같은 사진이 이미 청구되었습니다 (${c.id} ${USERS[c.who].name})`;
+      if(l.amt && x.amt===l.amt && x.date===l.date && l.date) return `같은 날 같은 금액 영수증이 이미 있습니다 (${c.id} ${USERS[c.who].name}) — 두 번 올린 것은 아닌지 확인`;
+    } }
+  const same=DRAFT.lines.filter(x=>x.hash&&x.hash===l.hash).length; if(same) return "이 청구서에 같은 사진이 두 번 들어갔습니다";
+  return null;
+}
+function shrink(file,max,q=0.6){ return new Promise(res=>{ const fr=new FileReader(); fr.onload=()=>{ const im=new Image(); im.onload=()=>{ const k=Math.min(1,max/Math.max(im.width,im.height)); const c=document.createElement("canvas"); c.width=im.width*k; c.height=im.height*k; c.getContext("2d").drawImage(im,0,0,c.width,c.height); res(c.toDataURL("image/jpeg",q)); }; im.src=fr.result; }; fr.readAsDataURL(file); }); }
+async function fileHash(f){ try{ const b=await crypto.subtle.digest("SHA-256", await f.arrayBuffer()); return [...new Uint8Array(b)].slice(0,12).map(x=>x.toString(16).padStart(2,"0")).join(""); }catch(e){ return f.name+"_"+f.size; } }
+function submitClaim(){
+  const d=DRAFT; S.seq++; const id="C-"+String(S.seq).padStart(4,"0");
+  try{ localStorage.setItem("acct_"+ME,d.account); }catch(e){}
+  S.claims.push({id,who:ME,dept:d.dept,item:d.item,title:d.title,account:d.account,lines:d.lines.map(({raw,unsure,...l})=>l),status:1,log:[{t:now(),who:USERS[ME].name,act:"제출"}]});
+  save(); DRAFT=null; TAB="mine"; render();
+  alert(`${id} 청구서를 냈습니다 (${won(sumLines(S.claims.at(-1)))}). 재정부에 알림이 갑니다.`);
+}
+
+// ───────── 2. 내 청구 ─────────
+function claimCard(c, actions=""){
+  const tot=sumLines(c), steps=["제출","재정부 확인","최종 결재","지급 완료"];
+  const reached = c.status===9?0:c.status;
+  const b=S.budget.find(x=>x.dept===c.dept&&x.item===c.item)||{amt:0}, sp=spent(c.dept,c.item);
+  return `<div class="card" id="${c.id}">
+   <div class="row" style="justify-content:space-between"><div><b>${c.id}</b> · ${esc(USERS[c.who].name)} · ${esc(c.dept)} › ${esc(c.item)}<br><span style="font-size:18px">${esc(c.title)}</span></div>
+   <div style="text-align:right"><span class="tot">${won(tot)}</span><br><span class="st s${c.status}">${STATUS[c.status]}</span></div></div>
+   <div class="steps">${steps.map((s,i)=>`<span class="${i<reached?"done":""}">${i<reached?"✓ ":""}${s}</span>`).join("")}</div>
+   <table style="margin-top:8px"><tr><th>사진</th><th>날짜</th><th>상호·내용</th><th class="num">금액</th></tr>
+   ${c.lines.map(l=>`<tr><td>${l.img?`<img class="thumb" src="${l.img}" onclick="zoom(this.src)">`:"-"}</td><td>${esc(l.date)}</td><td>${esc(l.store)}</td><td class="num">${won(l.amt)}</td></tr>`).join("")}</table>
+   <div class="mut" style="margin-top:6px">받을 계좌: ${esc(c.account)} · 예산 남은 금액(이 항목): ${won(b.amt-sp.done)}</div>
+   <div class="mut">${c.log.map(g=>`${g.t} ${esc(g.who)} — ${esc(g.act)}${g.sig?` <img class="sig" src="${g.sig}">`:""}${g.memo?` (“${esc(g.memo)}”)`:""}`).join("<br>")}</div>
+   ${actions}</div>`;
+}
+function vMine(){
+  const mine=S.claims.filter(c=>c.who===ME).slice().reverse();
+  const tot=mine.filter(c=>c.status!==9).reduce((a,c)=>a+sumLines(c),0), paid=mine.filter(c=>c.status===4).reduce((a,c)=>a+sumLines(c),0);
+  $("#main").innerHTML=`<div class="kpi" style="margin-bottom:14px"><div>내가 청구한 금액<b>${won(tot)}</b></div><div>지급 받은 금액<b>${won(paid)}</b></div><div>아직 받지 못한 금액<b>${won(tot-paid)}</b></div></div>`
+   + (mine.map(c=>claimCard(c)).join("") || `<div class="card mut">아직 낸 청구서가 없습니다.</div>`);
+}
+
+// ───────── 3. 결재함 ─────────
+function vApprove(){
+  const r=USERS[ME].role;
+  const mineTurn=c=>(r==="finance"&&(c.status===1||c.status===3))||(r==="pastor"&&c.status===2);
+  const todo=S.claims.filter(mineTurn), rest=S.claims.filter(c=>!mineTurn(c)).slice().reverse();
+  const act=c=>{
+    if(r==="finance"&&c.status===1) return `<div class="row"><button class="btn" data-sign="${c.id}">✍️ 재정부 확인 서명</button><button class="btn red" data-rej="${c.id}">반려</button></div>`;
+    if(r==="pastor"&&c.status===2) return `<div class="row"><button class="btn gold" data-sign="${c.id}">✍️ 최종 결재 (담임목사)</button><button class="btn red" data-rej="${c.id}">반려</button></div>`;
+    if(r==="finance"&&c.status===3) return `<div class="row"><label>이체한 날 <input type="date" id="pd_${c.id}" value="${today()}"></label><button class="btn" data-pay="${c.id}">💸 지급 완료로 표시 (장부에 저절로 기록)</button></div>`;
+    return "";
+  };
+  const waitSum=todo.reduce((a,c)=>a+sumLines(c),0);
+  $("#main").innerHTML=`<div class="card"><h2>내 차례 ${todo.length}건 · ${won(waitSum)}</h2><div class="mut">${r==="finance"?"재정부: 제출된 청구서를 확인해 서명하고, 담임목사 결재가 끝난 것은 이체 뒤 '지급 완료'를 누릅니다.":"담임목사: 재정부가 확인한 청구서를 최종 결재합니다."}</div></div>`
+    + (todo.map(c=>claimCard(c,act(c))).join("")||`<div class="card mut">기다리는 청구서가 없습니다.</div>`)
+    + (rest.length?`<h2 style="margin-top:20px">다른 청구서</h2>`+rest.map(c=>claimCard(c)).join(""):"");
+  $("#main").onclick=e=>{
+    const t=e.target;
+    if(t.dataset.sign) signPad(sig=>{ const c=S.claims.find(x=>x.id===t.dataset.sign); c.log.push({t:now(),who:USERS[ME].name,act:c.status===1?"재정부 확인":"최종 결재",sig}); c.status++; save(); render(); });
+    if(t.dataset.rej){ const why=prompt("반려 까닭을 적어 주세요 (청구한 분께 보입니다)"); if(why){ const c=S.claims.find(x=>x.id===t.dataset.rej); c.status=9; c.log.push({t:now(),who:USERS[ME].name,act:"반려",memo:why}); save(); render(); } }
+    if(t.dataset.pay){ const c=S.claims.find(x=>x.id===t.dataset.pay); const pd=$("#pd_"+c.id).value||today();
+      c.status=4; c.paidAt=pd; c.log.push({t:now(),who:USERS[ME].name,act:"지급 완료 (계좌이체 "+pd+")"});
+      S.ledger.push({date:pd,kind:"out",cat:c.dept+" · "+c.item,memo:`${c.id} ${USERS[c.who].name} — ${c.title}`,amt:sumLines(c),ref:c.id}); save(); render(); }
+  };
+}
+function signPad(done){
+  const m=document.createElement("div"); m.className="modal";
+  m.innerHTML=`<div class="box"><h2>서명해 주세요</h2><canvas class="pad" width="360" height="150"></canvas><div class="row"><button class="btn line" id="sp_clr">지우기</button><button class="btn" id="sp_ok">서명 완료</button><button class="btn red" id="sp_no">취소</button></div><div class="mut">${esc(USERS[ME].name)} · ${now()} 로 남습니다</div></div>`;
+  document.body.appendChild(m);
+  const cv=m.querySelector("canvas"), g=cv.getContext("2d"); g.lineWidth=2.5; g.lineCap="round"; let drawing=false, inked=false;
+  const pos=e=>{const r=cv.getBoundingClientRect(); return [e.clientX-r.left,e.clientY-r.top];};
+  cv.onpointerdown=e=>{drawing=true; g.beginPath(); g.moveTo(...pos(e));};
+  cv.onpointermove=e=>{ if(!drawing) return; g.lineTo(...pos(e)); g.stroke(); inked=true; };
+  cv.onpointerup=cv.onpointerleave=()=>drawing=false;
+  m.querySelector("#sp_clr").onclick=()=>{g.clearRect(0,0,cv.width,cv.height); inked=false;};
+  m.querySelector("#sp_no").onclick=()=>m.remove();
+  m.querySelector("#sp_ok").onclick=()=>{ if(!inked){ g.font="28px serif"; g.fillText(USERS[ME].name,20,90); } done(cv.toDataURL("image/png")); m.remove(); };
+}
+
+// ───────── 4. 헌금 계수 ─────────
+const KINDS=["주일헌금","십일조","감사헌금","선교헌금","건축헌금","절기헌금","기타"];
+const BILLS=[50000,10000,5000,1000,500,100];
+let OD=null;
+function vOffer(){
+  if(!OD) OD={date:nextSunday(),env:[{name:"",kind:"십일조",amt:0,via:"현금"}],cash:{},online:0,loose:0,c1:null,c2:null};
+  const envCash=OD.env.filter(e=>e.via==="현금").reduce((a,e)=>a+(+e.amt||0),0)+(+OD.loose||0);
+  const envOnline=OD.env.filter(e=>e.via==="계좌").reduce((a,e)=>a+(+e.amt||0),0);
+  const counted=BILLS.reduce((a,b)=>a+b*(+OD.cash[b]||0),0);
+  const diff=counted-envCash;
+  const byKind=KINDS.map(k=>[k,OD.env.filter(e=>e.kind===k).reduce((a,e)=>a+(+e.amt||0),0)]).filter(x=>x[1]);
+  if(+OD.loose) { const i=byKind.findIndex(x=>x[0]==="주일헌금"); if(i>=0) byKind[i][1]+=+OD.loose; else byKind.unshift(["주일헌금",+OD.loose]); }
+  const grand=envCash+envOnline;
+  $("#main").innerHTML=`
+  <div class="card"><h2>헌금 계수 — <input type="date" id="o_date" value="${OD.date}"></h2>
+   <div class="mut">두 분이 함께 셉니다. ① 봉투에 적힌 이름·종류·금액을 넣고 ② 실제 돈을 권종별로 세어 넣으면, 두 합이 맞는지 저절로 대조합니다.</div></div>
+  <div class="grid2">
+  <div class="card"><h2>① 봉투 명세</h2>
+   <table><tr><th>이름</th><th>종류</th><th>받은 곳</th><th class="num">금액</th><th></th></tr>
+   ${OD.env.map((e,i)=>`<tr><td><input data-e="name" data-i="${i}" value="${esc(e.name)}" size="7" placeholder="이름/무명"></td>
+     <td><select data-e="kind" data-i="${i}">${KINDS.map(k=>`<option ${k===e.kind?"selected":""}>${k}</option>`).join("")}</select></td>
+     <td><select data-e="via" data-i="${i}">${["현금","계좌"].map(k=>`<option ${k===e.via?"selected":""}>${k}</option>`).join("")}</select></td>
+     <td class="num"><input class="amt" data-e="amt" data-i="${i}" value="${e.amt||""}" inputmode="numeric"></td>
+     <td><button class="btn red" data-edel="${i}" style="padding:3px 8px">✕</button></td></tr>`).join("")}</table>
+   <div class="row"><button class="btn line" id="o_add">＋ 봉투 더하기</button></div>
+   <div class="row"><label>봉투 없는 현금(헌금함) <input class="amt" id="o_loose" value="${OD.loose||""}" inputmode="numeric"></label></div>
+  </div>
+  <div class="card"><h2>② 실제 현금 세기</h2>
+   <table><tr><th>권종</th><th>장/개</th><th class="num">금액</th></tr>
+   ${BILLS.map(b=>`<tr><td>${b.toLocaleString()}원</td><td><input class="amt" style="width:80px" data-b="${b}" value="${OD.cash[b]||""}" inputmode="numeric"></td><td class="num">${won(b*(+OD.cash[b]||0))}</td></tr>`).join("")}
+   <tr><th>센 현금 합계</th><th></th><th class="num">${won(counted)}</th></tr></table>
+  </div></div>
+  <div class="card"><h2>③ 대조와 확인</h2>
+   <table><tr><td>봉투·헌금함 현금 합계</td><td class="num">${won(envCash)}</td></tr><tr><td>실제 센 현금</td><td class="num">${won(counted)}</td></tr>
+   <tr><td><b>차이</b></td><td class="num ${diff?"warn":"okc"}">${diff?(diff>0?"현금이 ":"현금이 ")+won(Math.abs(diff))+(diff>0?" 많음":" 모자람"):"✓ 꼭 맞습니다"}</td></tr>
+   <tr><td>계좌로 들어온 헌금</td><td class="num">${won(envOnline)}</td></tr>
+   <tr><td><b>이번 주 헌금 총액</b></td><td class="num tot">${won(grand)}</td></tr></table>
+   <table style="margin-top:8px">${byKind.map(([k,v])=>`<tr><td>${k}</td><td class="num">${won(v)}</td></tr>`).join("")}</table>
+   <div class="row">계수자 확인:
+     ${OD.c1?`<span class="okc">✓ ${esc(OD.c1)}</span>`:`<button class="btn" id="o_c1" ${diff?"disabled":""}>첫째 계수자 확인 (${esc(USERS[ME].name)})</button>`}
+     ${OD.c2?`<span class="okc">✓ ${esc(OD.c2)}</span>`:(OD.c1?`<button class="btn" id="o_c2" ${OD.c1===USERS[ME].name?"disabled title='다른 분이 확인해야 합니다'":""}>둘째 계수자 확인 (${esc(USERS[ME].name)})</button>`:"")}
+   </div>
+   ${diff?`<div class="warn">차이가 있으면 확인 단추가 잠깁니다. 다시 세어 보세요.</div>`:""}
+   ${OD.c1&&OD.c1===USERS[ME].name&&!OD.c2?`<div class="mut">위 '연습용 사용자'를 다른 재정부원(최성실 등)으로 바꿔 둘째 확인을 해 보세요.</div>`:""}
+   ${OD.c1&&OD.c2?`<div class="row"><button class="btn gold" id="o_save">계수 마감 — 장부에 기록하고 주보 명단 만들기</button></div>`:""}
+  </div>
+  <div class="card"><h2>지난 계수 기록</h2>${S.offerings.length?`<table><tr><th>날짜</th><th>계수자</th><th class="num">총액</th><th>주보 명단</th></tr>${S.offerings.slice().reverse().map(o=>`<tr><td>${o.date}</td><td>${esc(o.c1)} · ${esc(o.c2)}</td><td class="num">${won(o.total)}</td><td class="mut" style="font-size:13px">${esc(o.jubo).replace(/\n/g,"<br>")}</td></tr>`).join("")}</table>`:`<span class="mut">아직 없습니다.</span>`}</div>`;
+  const m=$("#main");
+  m.oninput=e=>{ const t=e.target;
+    if(t.dataset.e){ const en=OD.env[+t.dataset.i]; en[t.dataset.e]=t.dataset.e==="amt"?+t.value.replace(/[^\d]/g,""):t.value; }
+    if(t.dataset.b) OD.cash[t.dataset.b]=+t.value.replace(/[^\d]/g,"");
+    if(t.id==="o_loose") OD.loose=+t.value.replace(/[^\d]/g,"");
+    if(t.id==="o_date") OD.date=t.value; };
+  m.onchange=e=>{ if(e.target.dataset.e||e.target.dataset.b||e.target.id==="o_loose") vOffer(); };
+  m.onclick=e=>{ const t=e.target;
+    if(t.id==="o_add"){ OD.env.push({name:"",kind:"십일조",amt:0,via:"현금"}); vOffer(); }
+    if(t.dataset.edel!==undefined){ OD.env.splice(+t.dataset.edel,1); vOffer(); }
+    if(t.id==="o_c1"){ OD.c1=USERS[ME].name; vOffer(); }
+    if(t.id==="o_c2"){ OD.c2=USERS[ME].name; vOffer(); }
+    if(t.id==="o_save"){
+      const names=k=>OD.env.filter(e=>e.kind===k&&e.amt).map(e=>e.name||"무명");
+      const jubo=KINDS.filter(k=>k!=="주일헌금").map(k=>names(k).length?`${k}: ${names(k).join(" ")}`:"").filter(Boolean).join("\n");
+      byKind.forEach(([k,v])=>S.ledger.push({date:OD.date,kind:"in",cat:"헌금 · "+k,memo:`${OD.date} 계수 (${OD.c1}·${OD.c2})`,amt:v,ref:"O-"+OD.date}));
+      S.offerings.push({date:OD.date,c1:OD.c1,c2:OD.c2,total:grand,byKind,jubo,env:OD.env});
+      save(); OD=null; vOffer(); alert("계수를 마감했습니다. 장부에 수입으로 기록하고, 주보용 명단(금액 없이 이름만)을 만들었습니다.");
+    } };
+}
+function nextSunday(){ const d=new Date(); d.setDate(d.getDate()+((7-d.getDay())%7)); return d.toISOString().slice(0,10); }
+
+// ───────── 5. 예산 현황 ─────────
+function vBudget(){
+  const depts=[...new Set(S.budget.map(b=>b.dept))];
+  const all=S.budget.reduce((a,b)=>a+b.amt,0);
+  let usedAll=0, pendAll=0;
+  const rows=depts.map(dp=>{
+    const items=S.budget.filter(b=>b.dept===dp);
+    const sub=items.map(b=>({...b,...spent(b.dept,b.item)}));
+    const tb=sub.reduce((a,x)=>a+x.amt,0), td=sub.reduce((a,x)=>a+x.done,0), tp=sub.reduce((a,x)=>a+x.pend,0);
+    usedAll+=td; pendAll+=tp;
+    const pct=tb?td/tb*100:0;
+    return `<tr style="background:#faf7ee"><td><b>${esc(dp)}</b></td><td class="num"><b>${won(tb)}</b></td><td class="num"><b>${won(td)}</b></td><td class="num">${won(tp)}</td><td class="num"><b class="${tb-td-tp<0?"warn":""}">${won(tb-td-tp)}</b></td><td>${bar(pct)} ${pct.toFixed(1)}%</td></tr>`
+     + sub.map(x=>{const p=x.amt?x.done/x.amt*100:0; return `<tr><td style="padding-left:22px">${esc(x.item)}</td><td class="num">${won(x.amt)}</td><td class="num">${won(x.done)}</td><td class="num">${won(x.pend)}</td><td class="num ${x.amt-x.done-x.pend<0?"warn":""}">${won(x.amt-x.done-x.pend)}</td><td>${bar(p)} ${p.toFixed(1)}%</td></tr>`}).join("");
+  }).join("");
+  const month=new Date().getMonth()+1, expect=month/12*100;
+  $("#main").innerHTML=`<div class="kpi" style="margin-bottom:14px"><div>${S.year}년 총예산<b>${won(all)}</b></div><div>집행(결재·지급)<b>${won(usedAll)}</b></div><div>결재 진행 중<b>${won(pendAll)}</b></div><div>남은 예산<b>${won(all-usedAll-pendAll)}</b></div></div>
+  <div class="card"><h2>부서별 예산 집행</h2><div class="mut">막대 색: 초록 = 보통 · 금색 = 80% 넘음 · 빨강 = 예산 넘음. 같은 시기 평균(${month}월 → ${expect.toFixed(0)}%)과 견주어 보세요.</div>
+  <div style="overflow-x:auto"><table><tr><th>부서 · 항목</th><th class="num">예산</th><th class="num">집행</th><th class="num">진행 중</th><th class="num">남은 금액</th><th>집행률</th></tr>${rows}</table></div></div>
+  ${USERS[ME].role!=="member"?`<div class="card"><h2>예산안 고치기</h2><div class="mut">연습판에서는 금액만 바꿀 수 있습니다(실제판: 엑셀에서 붙여 넣기·전년 실적 불러오기·공동의회 확정 잠금).</div>
+  <table>${S.budget.map((b,i)=>`<tr><td>${esc(b.dept)} · ${esc(b.item)}</td><td class="num"><input class="amt" data-bi="${i}" value="${b.amt}"></td></tr>`).join("")}</table></div>`:""}`;
+  $("#main").onchange=e=>{ if(e.target.dataset.bi!==undefined){ S.budget[+e.target.dataset.bi].amt=+e.target.value.replace(/[^\d]/g,""); save(); vBudget(); } };
+}
+const bar=p=>`<span class="bar" style="display:inline-block;width:120px;vertical-align:middle"><i class="${p>100?"over":p>80?"hi":""}" style="width:${Math.min(100,p)}%"></i></span>`;
+
+// ───────── 6. 장부·결산 ─────────
+function vLedger(){
+  const L=S.ledger.slice().sort((a,b)=>a.date.localeCompare(b.date));
+  let bal=0; const rows=L.map(x=>{ bal+=x.kind==="in"?x.amt:-x.amt; return `<tr><td>${x.date}</td><td>${esc(x.cat)}</td><td>${esc(x.memo)}</td><td class="num">${x.kind==="in"?won(x.amt):""}</td><td class="num">${x.kind==="out"?won(x.amt):""}</td><td class="num">${won(bal)}</td></tr>`; }).join("");
+  const months={}; for(const x of L){ const k=x.date.slice(0,7); months[k]=months[k]||{in:0,out:0}; months[k][x.kind]+=x.amt; }
+  $("#main").innerHTML=`<div class="card"><h2>월별 결산</h2><table><tr><th>달</th><th class="num">수입</th><th class="num">지출</th><th class="num">차액</th></tr>
+   ${Object.entries(months).map(([k,v])=>`<tr><td>${k}</td><td class="num">${won(v.in)}</td><td class="num">${won(v.out)}</td><td class="num">${won(v.in-v.out)}</td></tr>`).join("")}</table></div>
+  <div class="card"><h2>수입·지출 장부 <button class="btn line" id="csv" style="font-size:14px;padding:4px 10px">엑셀(CSV)로 내려받기</button></h2>
+   <div class="mut">헌금 계수 마감과 청구서 지급 완료가 저절로 기록됩니다. 손으로 넣을 것(공과금·사례비 등)은 아래에서.</div>
+   <div class="row"><input type="date" id="l_d" value="${today()}"><select id="l_k"><option value="out">지출</option><option value="in">수입</option></select><input id="l_c" placeholder="항목 (예: 관리부 · 전기요금)" size="22"><input id="l_m" placeholder="내용" size="18"><input class="amt" id="l_a" placeholder="금액"><button class="btn" id="l_add">넣기</button></div>
+   <div style="overflow-x:auto"><table><tr><th>날짜</th><th>항목</th><th>내용</th><th class="num">수입</th><th class="num">지출</th><th class="num">잔액</th></tr>${rows}</table></div></div>`;
+  $("#l_add").onclick=()=>{ const a=+$("#l_a").value.replace(/[^\d]/g,""); if(!a||!$("#l_c").value) return alert("항목과 금액을 넣어 주세요");
+    S.ledger.push({date:$("#l_d").value,kind:$("#l_k").value,cat:$("#l_c").value,memo:$("#l_m").value,amt:a,ref:null}); save(); vLedger(); };
+  $("#csv").onclick=()=>{ const csv="﻿날짜,구분,항목,내용,금액\n"+L.map(x=>[x.date,x.kind==="in"?"수입":"지출",x.cat,x.memo,x.amt].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n");
+    const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"})); a.download=`재정장부_${today()}.csv`; a.click(); };
+}
+
+function zoom(src){ if(!src) return; const m=document.createElement("div"); m.className="modal"; m.innerHTML=`<div class="box"><img src="${src}" style="max-width:88vw;max-height:80vh"><div class="row"><button class="btn">닫기</button></div></div>`; m.onclick=()=>m.remove(); document.body.appendChild(m); }
+window.zoom=zoom;
+render();
+</script>
+</body>
+</html>

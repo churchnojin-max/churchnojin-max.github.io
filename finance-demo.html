@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ko" class="big-text">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>재정부 시험판 | ○○교회</title>
+  <meta name="robots" content="noindex" />
+  <meta name="description" content="재정부 전산화 시험판(최고 운영자 전용)." />
+
+  <!-- Open Graph (카카오톡·SNS 미리보기) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="○○교회" />
+  <meta property="og:title" content="○○교회 | OOO CHURCH" />
+  <meta property="og:description" content="믿음의 공동체. 예배 안내·주보·매일 말씀(QT)·나눔터까지, ○○교회에 오신 것을 환영합니다." />
+  <meta property="og:image" content="https://nojin.kr/images/og-nojin-20260929.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:url" content="https://nojin.kr/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="manifest" href="manifest.json?v=20260730lib13" />
+  <meta name="theme-color" content="#1A3A2F" />
+  <link rel="icon" href="images/favicon-32.png?v=20260926icon2" />
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png?v=20260926icon2" />
+  <meta name="apple-mobile-web-app-title" content="○○교회" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+KR:wght@400;600;700&family=Cormorant+Garamond:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="js/page-slide.js?v=20261005ts"></script>
+  <link rel="stylesheet" href="css/style.css?v=20261121pair" />
+  <link rel="stylesheet" href="css/refresh.css?v=20261115v2" />
+</head>
+<body>
+
+  <!-- 재정부 시험판(2026-12-01 목사님: "홈페이지 올려서 나만 볼 수 있게 하고 테스트"). 최고 운영자(site_owners, am_owner())만 연습판이 열린다.
+       연습판 자료는 이 브라우저에만 저장(가짜 자료). 영수증 읽기만 실제 receipt-read(클로드 먼저·제미나이 예비)를 목사님 로그인으로 부른다. 원본: D:\클코저장소\재정부전산화\재정부_연습판.html -->
+  <section class="page-hero ph-sketch" data-symbol="N">
+    <h1><span class="nw">재정부 시험판</span></h1>
+    <p>영수증 청구·결재·헌금 계수·예산 — 최고 운영자만 보는 시험 화면</p>
+  </section>
+
+  <section class="block">
+    <div class="container" id="fdBox" style="max-width:1180px">
+      <p id="fdMsg" style="text-align:center;margin:20px 0;color:var(--ink-soft,#7b8794)">확인하는 중입니다…</p>
+    </div>
+  </section>
+
+  <script>
+    (function () {
+      var box = document.getElementById("fdBox"), msg = document.getElementById("fdMsg");
+      var TOKEN = "", started = false;
+      async function check(sb) {
+        if (started) return;
+        var r = await sb.auth.getSession(); var s = r && r.data && r.data.session;
+        if (!s) { msg.textContent = "오른쪽 위에서 로그인해 주세요. (최고 운영자만 볼 수 있습니다)"; return; }
+        var o = await sb.rpc("am_owner");
+        if (o.error || o.data !== true) { msg.textContent = "이 화면은 최고 운영자만 볼 수 있습니다."; return; }
+        started = true; TOKEN = s.access_token;
+        sb.auth.onAuthStateChange(function (_e, ss) { if (ss) TOKEN = ss.access_token; });
+        var f = document.createElement("iframe");
+        f.src = "finance-demo/app.html?v=20261201a"; f.title = "재정부 시험판";
+        f.style.cssText = "width:100%;height:88vh;border:1px solid #e3dcc8;border-radius:12px;background:#F6F4EB";
+        f.addEventListener("load", function () {
+          f.contentWindow.RECEIPT_API = { url: window.SUPABASE_URL + "/functions/v1/receipt-read", get token() { return TOKEN; } };
+        });
+        msg.innerHTML = "※ 시험판입니다. 이름·금액은 가짜이고 이 브라우저에만 저장됩니다. 영수증 사진 읽기만 실제 클로드로 합니다.";
+        box.appendChild(f);
+      }
+      function go() { if (window.__sb) check(window.__sb); }
+      window.addEventListener("sb-ready", function (e) { check(e.detail.sb); });
+      document.addEventListener("DOMContentLoaded", go); setTimeout(go, 1500);
+      window.addEventListener("sb-ready", function () { setTimeout(function () { if (window.__sb) window.__sb.auth.onAuthStateChange(function (ev) { if (ev === "SIGNED_IN") check(window.__sb); }); }, 0); });
+    })();
+  </script>
+
+  <script src="js/ph-symbol.js?v=20261001"></script>
+  <script src="js/church.js?v=20260926denom"></script>
+  <script src="js/brand.js?v=1"></script>
+  <script src="js/config.js?v=20261120lib"></script>
+  <script src="js/layout.js?v=20261201tool"></script>
+  <script src="js/main.js?v=20261126word"></script>
+</body>
+</html>
