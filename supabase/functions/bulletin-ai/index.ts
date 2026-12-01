@@ -13,9 +13,21 @@ const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
 const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-const PROVIDER = GEMINI_API_KEY ? "gemini" : "anthropic";
-const MODEL = Deno.env.get("COUNSEL_MODEL") ??
-  (PROVIDER === "gemini" ? "gemini-3.5-flash-lite" : "claude-haiku-4-5-20251001");
+// 2026-11-20: 클로드 열쇠가 있으면 클로드(Opus 5.5)를 먼저 쓴다(목사님 API 크레딧). 없으면 구글.
+const PROVIDER = ANTHROPIC_API_KEY ? "anthropic" : "gemini";
+const _envModel = Deno.env.get("COUNSEL_MODEL") ?? "";
+const MODEL = PROVIDER === "anthropic"
+  ? (_envModel.startsWith("claude") ? _envModel : "claude-opus-5-5")
+  : (_envModel.startsWith("gemini") ? _envModel : "gemini-3.5-flash-lite");
+const GEMINI_MODEL = _envModel.startsWith("gemini") ? _envModel : "gemini-3.5-flash-lite";   // 마지막 수단용
+// Opus 5.5 는 늘 생각을 먼저 하므로(그 몫도 max_tokens 에 들어감) 한도를 넉넉히, 생각 깊이는 effort 로 정한다.
+// 안전 검사로 거절되면 서버가 다른 모델로 이어 답하게(fallbacks).
+const ANTHROPIC_HEADERS = {
+  "x-api-key": ANTHROPIC_API_KEY,
+  "anthropic-version": "2023-06-01",
+  "anthropic-beta": "server-side-fallback-2026-07-01",
+  "content-type": "application/json",
+};
 
 const ALLOW_ORIGINS = [
   "https://nojin.kr",
@@ -168,13 +180,33 @@ Deno.serve(async (req) => {
     const maxTok = mode === "headline" ? 300 : (mode === "prayer" ? 512 : (mode === "extract" ? 800 : 2048));
     let reply = "";
 
-    if (PROVIDER === "gemini") {
+    // 12/1 목사님: 항상 클로드 먼저, 제미나이는 클로드가 안 될 때만(마지막 수단)
+    let claudeErr = ANTHROPIC_API_KEY ? "" : "클로드 열쇠 없음";
+    if (ANTHROPIC_API_KEY) {
+      const reqBody = JSON.stringify({ model: MODEL, max_tokens: maxTok + 6000, output_config: { effort: mode === "review" ? "medium" : "low" }, fallbacks: "default", system: sysPrompt, messages: [{ role: "user", content: userMsg }] });
+      const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      let lastErr = "";
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const r = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: ANTHROPIC_HEADERS,
+          body: reqBody,
+        });
+        if (r.ok) { const data = await r.json(); reply = (data?.content ?? []).filter((b: any) => b?.type === "text").map((b: any) => b?.text || "").join("").trim(); break; }
+        lastErr = `${r.status} ${(await r.text()).slice(0, 200)}`;
+        if ([429, 500, 503, 529].includes(r.status)) { await sleep(900); continue; }
+        break;
+      }
+      if (!reply) claudeErr = lastErr || "빈 답";
+    }
+    if (!reply && !GEMINI_API_KEY) return new Response(JSON.stringify({ error: "지금 잠시 응답이 어렵습니다. 잠시 후 다시 시도해 주세요.", detail: `[claude] ${claudeErr}` }), { status: 502, headers: { ...cors, "Content-Type": "application/json" } });
+    if (!reply) {
       const reqBody = JSON.stringify({
         system_instruction: { parts: [{ text: sysPrompt }] },
         contents: [{ role: "user", parts: [{ text: userMsg }] }],
         generationConfig: { maxOutputTokens: maxTok, temperature: 0.5 },
       });
-      const models = [...new Set([MODEL, "gemini-3.5-flash-lite", "gemini-3.5-flash"])];
+      const models = [...new Set([GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-3.5-flash"])];
       const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
       let lastErr = "";
       outer:
@@ -209,26 +241,10 @@ Deno.serve(async (req) => {
           lastErr += " / 사용 가능한 모델을 찾지 못했습니다";
         }
       }
-      if (!reply) return new Response(JSON.stringify({ error: "지금 잠시 응답이 어렵습니다. 잠시 후 다시 시도해 주세요.", detail: `[gemini/${MODEL}] ${lastErr}` }), { status: 502, headers: { ...cors, "Content-Type": "application/json" } });
-    } else {
-      const reqBody = JSON.stringify({ model: MODEL, max_tokens: maxTok, system: sysPrompt, messages: [{ role: "user", content: userMsg }] });
-      const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-      let lastErr = "";
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const r = await fetch("https://api.anthropic.com/v1/messages", {
-          method: "POST",
-          headers: { "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-          body: reqBody,
-        });
-        if (r.ok) { const data = await r.json(); reply = (data?.content ?? []).map((b: any) => b?.text || "").join("").trim(); break; }
-        lastErr = `${r.status} ${(await r.text()).slice(0, 200)}`;
-        if ([429, 500, 503, 529].includes(r.status)) { await sleep(900); continue; }
-        break;
-      }
-      if (!reply) return new Response(JSON.stringify({ error: "지금 잠시 응답이 어렵습니다. 잠시 후 다시 시도해 주세요.", detail: `[anthropic/${MODEL}] ${lastErr}` }), { status: 502, headers: { ...cors, "Content-Type": "application/json" } });
+      if (!reply) return new Response(JSON.stringify({ error: "지금 잠시 응답이 어렵습니다. 잠시 후 다시 시도해 주세요.", detail: `[claude] ${claudeErr} / [gemini/${GEMINI_MODEL}] ${lastErr}` }), { status: 502, headers: { ...cors, "Content-Type": "application/json" } });
     }
 
-    return new Response(JSON.stringify({ result: reply }), { headers: { ...cors, "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ result: reply, engine: claudeErr ? "gemini" : "claude" }), { headers: { ...cors, "Content-Type": "application/json" } });
   } catch (e) {
     console.error(e);
     return new Response(JSON.stringify({ error: "일시적인 오류가 발생했습니다." }), { status: 500, headers: { ...cors, "Content-Type": "application/json" } });

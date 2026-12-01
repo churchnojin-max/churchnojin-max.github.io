@@ -11,10 +11,22 @@ const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
 const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-// 제공자: GEMINI_API_KEY 가 있으면 구글, 아니면 앤트로픽. COUNSEL_MODEL 로 모델 지정 가능.
-const PROVIDER = GEMINI_API_KEY ? "gemini" : "anthropic";
-const MODEL = Deno.env.get("COUNSEL_MODEL") ??
-  (PROVIDER === "gemini" ? "gemini-3.5-flash-lite" : "claude-haiku-4-5-20251001");
+// 제공자: ANTHROPIC_API_KEY 가 있으면 앤트로픽, 아니면 구글. COUNSEL_MODEL 로 모델 지정 가능.
+// 2026-11-20: 클로드 열쇠가 있으면 클로드(Opus 5.5)를 먼저 쓴다(목사님 API 크레딧). 없으면 구글.
+const PROVIDER = ANTHROPIC_API_KEY ? "anthropic" : "gemini";
+const _envModel = Deno.env.get("COUNSEL_MODEL") ?? "";
+const MODEL = PROVIDER === "anthropic"
+  ? (_envModel.startsWith("claude") ? _envModel : "claude-opus-5-5")
+  : (_envModel.startsWith("gemini") ? _envModel : "gemini-3.5-flash-lite");
+const GEMINI_MODEL = _envModel.startsWith("gemini") ? _envModel : "gemini-3.5-flash-lite";   // 마지막 수단용
+// Opus 5.5 는 늘 생각을 먼저 하므로(그 몫도 max_tokens 에 들어감) 한도를 넉넉히, 생각 깊이는 effort 로 정한다.
+// 안전 검사로 거절되면 서버가 다른 모델로 이어 답하게(fallbacks).
+const ANTHROPIC_HEADERS = {
+  "x-api-key": ANTHROPIC_API_KEY,
+  "anthropic-version": "2023-06-01",
+  "anthropic-beta": "server-side-fallback-2026-07-01",
+  "content-type": "application/json",
+};
 
 // 허용 출처(우리 사이트만)
 const ALLOW_ORIGINS = [
@@ -148,6 +160,7 @@ Deno.serve(async (req) => {
       .filter((m: any) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
       .slice(-12)
       .map((m: any) => ({ role: m.role, content: String(m.content).slice(0, 2000) }));
+    while (messages.length && messages[0].role !== "user") messages.shift();   // 클로드는 첫 말이 성도 질문이어야 함
     if (!messages.length || messages[messages.length - 1].role !== "user") {
       return new Response(JSON.stringify({ error: "질문 내용이 비어 있습니다." }), {
         status: 400, headers: { ...cors, "Content-Type": "application/json" },
@@ -202,7 +215,71 @@ Deno.serve(async (req) => {
 
     // 4) AI 호출 (제공자 자동 선택)
     let reply = "";
-    if (PROVIDER === "gemini") {
+    // 12/1 목사님: 항상 클로드 먼저, 제미나이는 클로드가 안 될 때만(마지막 수단)
+    let claudeErr = ANTHROPIC_API_KEY ? "" : "클로드 열쇠 없음";
+    if (ANTHROPIC_API_KEY) {
+      // 앤트로픽 Claude (Messages API) — 스트리밍 + 일시적 혼잡(429/500/503/529) 재시도
+      const reqBody = JSON.stringify({ model: MODEL, max_tokens: 8000, output_config: { effort: "low" }, fallbacks: "default", cache_control: { type: "ephemeral" }, system: effSystem, messages, stream: true });
+      const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      let upstream: Response | null = null;
+      let lastErr = "";
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const r = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: ANTHROPIC_HEADERS,
+          body: reqBody,
+        });
+        if (r.ok && r.body) { upstream = r; break; }
+        lastErr = `${r.status} ${(await r.text()).slice(0, 200)}`;
+        if ([429, 500, 503, 529].includes(r.status)) { await sleep(900); continue; } // 혼잡 → 재시도
+        break; // 그 외(401/400/404 등)는 재시도 무의미
+      }
+      if ((!upstream || !upstream.body) && !GEMINI_API_KEY) {
+        console.error("Anthropic error:", lastErr);
+        return new Response(JSON.stringify({ error: "지금 잠시 응답이 어렵네요. 잠깐 후 다시 한 번 물어봐 주세요. 🙏", detail: `[anthropic/${MODEL}] ${lastErr}` }), {
+          status: 502, headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+      if (upstream && upstream.body) {
+      claudeErr = "";
+      const src = upstream.body;
+      const stream = new ReadableStream({
+        async start(controller) {
+          const reader = src.getReader();
+          const decoder = new TextDecoder();
+          const encoder = new TextEncoder();
+          let buf = "";
+          try {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              buf += decoder.decode(value, { stream: true });
+              let nl;
+              while ((nl = buf.indexOf("\n")) >= 0) {
+                const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
+                if (!line.startsWith("data:")) continue;
+                const payload = line.slice(5).trim();
+                if (!payload || payload === "[DONE]") continue;
+                try {
+                  const ev = JSON.parse(payload);
+                  if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta") {
+                    controller.enqueue(encoder.encode(ev.delta.text));
+                  }
+                } catch (_) { /* 부분 청크 무시 */ }
+              }
+            }
+          } catch (_) { /* 업스트림 끊김 */ } finally {
+            controller.close();
+          }
+        },
+      });
+      return new Response(stream, {
+        headers: { ...cors, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache" },
+      });
+      }
+      claudeErr = lastErr || "응답 없음";
+    }
+    {
       // 구글 Gemini (Generative Language API)
       const contents = messages.map((m: any) => ({
         role: m.role === "assistant" ? "model" : "user",
@@ -214,7 +291,7 @@ Deno.serve(async (req) => {
         generationConfig: { maxOutputTokens: 1024, temperature: 0.7 },
       });
       // 일시적 혼잡(503/429)에 대비: 모델별로 재시도 + 예비 모델 전환
-      const models = [...new Set([MODEL, "gemini-3.5-flash-lite", "gemini-3.5-flash"])];
+      const models = [...new Set([GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-3.5-flash"])];
       const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
       let lastErr = "";
       outer:
@@ -263,75 +340,13 @@ Deno.serve(async (req) => {
       }
       if (!reply) {
         console.error("Gemini error:", lastErr);
-        return new Response(JSON.stringify({ error: "지금 잠시 응답이 어렵네요. 잠깐 후 다시 한 번 물어봐 주세요. 🙏", detail: `[gemini/${MODEL}] ${lastErr}` }), {
+        return new Response(JSON.stringify({ error: "지금 잠시 응답이 어렵네요. 잠깐 후 다시 한 번 물어봐 주세요. 🙏", detail: `[claude] ${claudeErr} / [gemini/${GEMINI_MODEL}] ${lastErr}` }), {
           status: 502, headers: { ...cors, "Content-Type": "application/json" },
         });
       }
       if (!reply) reply = "죄송합니다. 답변을 만들지 못했어요. 다시 한 번 말씀해 주시겠어요?";
-      return new Response(JSON.stringify({ reply }), {
+      return new Response(JSON.stringify({ reply, engine: "gemini" }), {
         headers: { ...cors, "Content-Type": "application/json" },
-      });
-    } else {
-      // 앤트로픽 Claude (Messages API) — 스트리밍 + 일시적 혼잡(429/500/503/529) 재시도
-      const reqBody = JSON.stringify({ model: MODEL, max_tokens: 1024, system: effSystem, messages, stream: true });
-      const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-      let upstream: Response | null = null;
-      let lastErr = "";
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const r = await fetch("https://api.anthropic.com/v1/messages", {
-          method: "POST",
-          headers: {
-            "x-api-key": ANTHROPIC_API_KEY,
-            "anthropic-version": "2023-06-01",
-            "content-type": "application/json",
-          },
-          body: reqBody,
-        });
-        if (r.ok && r.body) { upstream = r; break; }
-        lastErr = `${r.status} ${(await r.text()).slice(0, 200)}`;
-        if ([429, 500, 503, 529].includes(r.status)) { await sleep(900); continue; } // 혼잡 → 재시도
-        break; // 그 외(401/400/404 등)는 재시도 무의미
-      }
-      if (!upstream || !upstream.body) {
-        console.error("Anthropic error:", lastErr);
-        return new Response(JSON.stringify({ error: "지금 잠시 응답이 어렵네요. 잠깐 후 다시 한 번 물어봐 주세요. 🙏", detail: `[anthropic/${MODEL}] ${lastErr}` }), {
-          status: 502, headers: { ...cors, "Content-Type": "application/json" },
-        });
-      }
-      // Anthropic SSE → 텍스트 델타만 뽑아 평문으로 스트리밍 전달
-      const src = upstream.body;
-      const stream = new ReadableStream({
-        async start(controller) {
-          const reader = src.getReader();
-          const decoder = new TextDecoder();
-          const encoder = new TextEncoder();
-          let buf = "";
-          try {
-            while (true) {
-              const { done, value } = await reader.read();
-              if (done) break;
-              buf += decoder.decode(value, { stream: true });
-              let nl;
-              while ((nl = buf.indexOf("\n")) >= 0) {
-                const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
-                if (!line.startsWith("data:")) continue;
-                const payload = line.slice(5).trim();
-                if (!payload || payload === "[DONE]") continue;
-                try {
-                  const ev = JSON.parse(payload);
-                  if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta") {
-                    controller.enqueue(encoder.encode(ev.delta.text));
-                  }
-                } catch (_) { /* 부분 청크 무시 */ }
-              }
-            }
-          } catch (_) { /* 업스트림 끊김 */ } finally {
-            controller.close();
-          }
-        },
-      });
-      return new Response(stream, {
-        headers: { ...cors, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache" },
       });
     }
   } catch (e) {
