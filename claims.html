@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ko" class="big-text">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>재정부 청구·결재 | ○○교회</title>
+  <meta name="robots" content="noindex" />
+  <link rel="manifest" href="manifest.json?v=20260730lib13" />
+  <meta name="theme-color" content="#1A3A2F" />
+  <link rel="icon" href="images/favicon-32.png?v=20260926icon2" />
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png?v=20260926icon2" />
+  <meta name="apple-mobile-web-app-title" content="○○교회" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+KR:wght@400;600;700&family=Cormorant+Garamond:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=20261121pair" />
+  <link rel="stylesheet" href="css/refresh.css?v=20261115v2" />
+  <style>
+    /* 재정부 청구·결재 (2026-12-01) — 연습판 D:\클코저장소\재정부전산화\재정부_연습판.html 을 실제 자료로 옮김 */
+    .clm{max-width:1100px;--g:#1A3A2F;--gold:#BFA06C;--red:#b3402f;--ok:#2f7a4a;--ln:#e3dfd2;--mut:#6b6b62}
+    .clm-tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:2px solid var(--g);margin:0 0 16px}
+    .clm-tabs button{border:0;background:#eee9da;padding:10px 14px;font:inherit;font-size:1rem;border-radius:8px 8px 0 0;cursor:pointer;color:#333}
+    .clm-tabs button.on{background:var(--g);color:#fff}
+    .clm-tabs .badge{background:var(--red);color:#fff;border-radius:10px;padding:0 7px;font-size:.8rem;margin-left:4px}
+    .clm-card{background:#fff;border:1px solid var(--ln);border-radius:12px;padding:16px;margin-bottom:14px}
+    .clm-card h2{font-size:1.1rem;margin:0 0 10px;color:var(--g);font-family:inherit}
+    .clm table{width:100%;border-collapse:collapse;font-size:.95rem}
+    .clm th,.clm td{border-bottom:1px solid var(--ln);padding:7px 6px;text-align:left;vertical-align:middle}
+    .clm th{background:#f6f3e9;font-weight:600}
+    .clm td.num,.clm th.num{text-align:right;font-variant-numeric:tabular-nums}
+    .clm input,.clm select,.clm textarea{font:inherit;font-size:1rem;padding:7px 9px;border:1px solid #bbb;border-radius:7px;max-width:100%}
+    .clm input.amt{width:130px;text-align:right}
+    .clm .b{background:var(--g);color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;font-size:1rem;cursor:pointer}
+    .clm .b.gold{background:var(--gold)} .clm .b.red{background:var(--red)} .clm .b.line{background:#fff;color:var(--g);border:1px solid var(--g)}
+    .clm .b.sm{padding:4px 10px;font-size:.88rem}
+    .clm .b:disabled{opacity:.45;cursor:default}
+    .clm .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+    .clm .mut{color:var(--mut);font-size:.9rem}
+    .clm .warn{color:var(--red);font-weight:600}
+    .clm .okc{color:var(--ok);font-weight:600}
+    .clm .tot{font-size:1.35rem;font-weight:700;color:var(--g)}
+    .clm .thumb{width:58px;height:58px;object-fit:cover;border-radius:6px;border:1px solid var(--ln);cursor:zoom-in;background:#f3f3f3}
+    .clm .st{display:inline-block;padding:2px 9px;border-radius:12px;font-size:.82rem;color:#fff}
+    .clm .st.s1{background:#8a7a4a}.clm .st.s2{background:#3d6d8a}.clm .st.s3{background:#6a4a8a}.clm .st.s4{background:var(--ok)}.clm .st.s9{background:var(--red)}
+    .clm .steps{display:flex;gap:6px;flex-wrap:wrap;font-size:.82rem;margin-top:6px}
+    .clm .steps span{padding:2px 8px;border-radius:10px;background:#eee}
+    .clm .steps span.done{background:#d7ead9;color:#1d5a30}
+    .clm .bar{display:inline-block;width:110px;height:13px;background:#eee;border-radius:7px;overflow:hidden;vertical-align:middle}
+    .clm .bar i{display:block;height:100%;background:var(--g)} .clm .bar i.over{background:var(--red)} .clm .bar i.hi{background:var(--gold)}
+    .clm .drop{border:2px dashed var(--gold);border-radius:10px;padding:22px;text-align:center;background:#fffdf6;cursor:pointer}
+    .clm .sig{height:34px;vertical-align:middle;background:#fff}
+    .clm .ln{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--ln)}
+    .clm .ln .f{display:flex;flex-direction:column;gap:2px;font-size:.82rem;color:var(--mut)}
+    .clm .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+    .clm .kpi div{background:#fff;border:1px solid var(--ln);border-radius:10px;padding:12px}
+    .clm .kpi b{display:block;font-size:1.3rem;color:var(--g)}
+    .clm .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+    .clm .test{background:#fff3cd;color:#6a4b00;border-radius:8px;padding:8px 12px;font-size:.9rem;margin-bottom:12px}
+    .clm-modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:9999}
+    .clm-modal .box{background:#fff;border-radius:12px;padding:18px;max-width:94vw;max-height:92vh;overflow:auto}
+    .clm-modal canvas{border:1px solid #999;border-radius:6px;touch-action:none;background:#fff;display:block}
+    @media (max-width:640px){.clm-card{padding:12px}.clm th,.clm td{padding:5px 3px}.clm .clm-tabs button{padding:8px 10px;font-size:.92rem}}
+  </style>
+</head>
+<body>
+
+  <section class="page-hero">
+    <p class="ph-eyebrow">FINANCE</p>
+    <h1>재정부 청구·결재</h1>
+    <p>영수증 청구 → 재정부 확인 → 담임목사 결재 → 지급, 그리고 헌금 계수</p>
+  </section>
+
+  <section class="block">
+    <div class="container clm">
+      <div id="clmRoot"><p class="qt-loading">권한 확인 중입니다…</p></div>
+    </div>
+  </section>
+
+  <script src="js/church.js?v=20260926denom"></script>
+  <script src="js/brand.js?v=1"></script>
+  <script src="js/config.js?v=20261120lib"></script>
+  <script src="js/layout.js?v=20261201clm"></script>
+  <script src="js/main.js?v=20261126word"></script>
+  <script src="js/finance-api.js?v=20261010cap"></script>
+  <script src="js/claims.js?v=20261201a"></script>
+</body>
+</html>

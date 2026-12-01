@@ -57,6 +57,9 @@
       // tool.html 이 nojin-tool: 링크로 이 PC 의 목회도구를 연다(목회도구\홈페이지에서_열기_등록.ps1 로 PC 마다 한 번 등록)
       { href: "tool.html", label: "목회도구", perm: "canWorship" },
       { href: "home-settings.html", label: "홈페이지 설정", perm: "canHomepage" },
+      // 재정부 청구·결재(2026-12-01): 영수증 청구→재정부 확인→담임목사 결재→지급, 헌금 계수. 앞의 "!" = 관리자라도 이 권한이 있어야만 보임
+      // (지금은 목사님만 — supabase/fin_claims_20261201.sql 의 fin_can_claim()·fin_is_staff())
+      { href: "claims.html", label: "재정부 청구·결재", perm: "!canClaims|finStaff" },
     ] },
     // 사이트맵: 상단 메뉴는 4개로 간소화하기 위해 빼고, 푸터에서만 보이게 함(footerOnly)
     { href: "sitemap.html", label: "사이트맵", footerOnly: true },
@@ -844,7 +847,9 @@
       p = p || {};
       let any = false;
       document.querySelectorAll("[data-perm]").forEach((a) => {
-        const show = !!(p.isAdmin || a.getAttribute("data-perm").split("|").some((k) => p[k]));
+        // perm 이 "!" 로 시작하면 관리자라도 그 권한이 있어야만 보인다(예: 재정부 청구·결재는 아직 목사님만)
+        const pk = a.getAttribute("data-perm"), strict = pk.charAt(0) === "!";
+        const show = !!((!strict && p.isAdmin) || (strict ? pk.slice(1) : pk).split("|").some((k) => p[k]));
         a.hidden = !show;
         if (show) any = true;
       });
