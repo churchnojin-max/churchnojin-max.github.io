@@ -24,10 +24,11 @@
       { href: "world.html#local", label: "지역 연합사역" },
     ] },
     { href: "welcome.html", label: "교회 안내", sub: [
+      // 예배 안내를 맨 앞으로(2026-12-09 목사님)
+      { href: "welcome.html#worship", label: "예배 안내" },
       { href: "welcome.html#about", label: "노진교회를 소개합니다" },
       // 우리가 믿는 것: 예배와 말씀에서 옮김(2026-12-09 목사님)
       { href: "welcome.html#believe", label: "우리가 믿는 것" },
-      { href: "welcome.html#worship", label: "예배 안내" },
       { href: "welcome.html#directions", label: "찾아오시는 길" },
       { href: "welcome.html#newfamily", label: "새가족 등록" },
     ] },
