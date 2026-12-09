@@ -275,3 +275,9 @@ html:not(:has(#home)) .cta-flow .btn-line:hover { background: #fff; color: #1A3A
 html:not(:has(#home)) #worship .tone-usher { padding: 12px; margin-bottom: 14px; }
 @media (min-width: 641px) { html:not(:has(#home)) #worship .tone-usher { grid-template-columns: minmax(0, 190px) minmax(0, 1fr); } }
 html:not(:has(#home)) #worship .block-head { margin-bottom: 20px; }
+
+/* 교회 소개 사진 = 종탑 그림(세로, 2026-12-09 목사님) — 가로 비율로 잘리지 않게 통째로 */
+html:not(:has(#home)) #about .about-photo img {
+  aspect-ratio: 1088 / 1456; object-fit: contain;
+  width: auto; max-width: 100%; max-height: min(640px, 82vh); margin-inline: auto;
+}
