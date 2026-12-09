@@ -12,7 +12,6 @@
       { href: "word.html#wed", label: "수요기도회 말씀" },
       { href: "word.html#qt", label: "매일 말씀 묵상" },
       { href: "word.html#song", label: "이달의 찬양" },
-      { href: "word.html#believe", label: "우리가 믿는 것" },
     ] },
     // 삶의 질문(story.html#qna)은 2026-09-29 숨김 — 다시 쓰려면 story.html 의 hidden 을 지우고 여기에 다시 넣는다
     { href: "story.html", label: "공동체와 양육", sub: [
@@ -26,6 +25,8 @@
     ] },
     { href: "welcome.html", label: "교회 안내", sub: [
       { href: "welcome.html#about", label: "노진교회를 소개합니다" },
+      // 우리가 믿는 것: 예배와 말씀에서 옮김(2026-12-09 목사님)
+      { href: "welcome.html#believe", label: "우리가 믿는 것" },
       { href: "welcome.html#worship", label: "예배 안내" },
       { href: "welcome.html#directions", label: "찾아오시는 길" },
       { href: "welcome.html#newfamily", label: "새가족 등록" },
@@ -1253,4 +1254,19 @@ window.SitePopup = (function () {
     var watch = function () { if (document.body) ro.observe(document.body); };
     if (document.body) watch(); else document.addEventListener("DOMContentLoaded", watch);
   }
+})();
+
+// 2026-12-09 목사님: 첫 화면 말고 다른 화면은 파스텔(옅은 민트) 대신 흰색·옅은 회색을 번갈아 —
+// 숨은 칸은 건너뛰고 보이는 칸만 세어서 둘째마다 회색(tone-gray). 모양은 css/refresh.css 3차
+(function () {
+  function tone() {
+    if (document.getElementById("home")) return;
+    var i = 0;
+    document.querySelectorAll("body > section.block, main > section.block").forEach(function (s) {
+      if (s.hidden || getComputedStyle(s).display === "none") return;
+      s.classList.toggle("tone-gray", i % 2 === 1);
+      i++;
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", tone); else tone();
 })();
