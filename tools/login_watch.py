@@ -333,6 +333,28 @@ def check_special_requests(state):
         log("특별 승인 알림 오류(로그인 알림은 계속): " + type(e).__name__ + " " + str(e)[:120])
 
 
+def check_doc_requests(state):
+    """교회 서류 발급 신청(고유번호증·소속증명서)이 새로 들어오면 목사님께 알린다(2026-12-12).
+    서류 이름·건수만 보내고 신청자 이름·용도는 보내지 않는다 — 홈페이지 대시보드 '서류 발급 신청'에서 보고 승인."""
+    try:
+        try:
+            rows = api("GET", "/rest/v1/doc_requests?select=id,doc_name&status=eq.%EB%8C%80%EA%B8%B0&notified=eq.false&order=id&limit=50")
+        except urllib.error.HTTPError:
+            return                                   # 표가 아직 없으면(SQL 실행 전) 조용히 넘어감
+        if not rows:
+            return
+        names = sorted(set(r.get("doc_name") or "교회 서류" for r in rows))
+        text = ("📑 교회 서류 발급 신청 " + str(len(rows)) + "건이 들어왔습니다(" + ", ".join(names) + ").\n"
+                "홈페이지 대시보드 '서류 발급 신청'에서 용도를 보고 승인·거절해 주세요.")
+        buttons = {"inline_keyboard": [[{"text": "🔍 대시보드 열기", "url": "https://nojin.kr/dashboard.html#docReqOwner"}]]}
+        if telegram(text, buttons) and not PREVIEW:
+            ids = ",".join(str(r["id"]) for r in rows)
+            api("PATCH", "/rest/v1/doc_requests?id=in.(" + ids + ")", {"notified": True}, "return=minimal")
+        log("서류 발급 신청 알림 " + str(len(rows)) + "건")
+    except Exception as e:
+        log("서류 신청 알림 오류(로그인 알림은 계속): " + type(e).__name__ + " " + str(e)[:120])
+
+
 def check_new_messages(state):
     """홈페이지 '교회에 메시지 보내기'로 들어온 새 글을 목사님께 알린다(2026-10-07).
     텔레그램에는 보낸 분·종류·시각만 보내고 본문은 보내지 않는다 — 본문은 홈페이지 대시보드에서 본다.
@@ -502,6 +524,7 @@ def main():
         check_new_logins(state)
         check_new_messages(state)
         check_special_requests(state)
+        check_doc_requests(state)
         maybe_summary(state, force="--summary-now" in sys.argv)
         maybe_card(state)
         cleanup(state)

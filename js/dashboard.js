@@ -119,6 +119,8 @@ console.log('[dashboard.js] v20260705qtfallback');
       '<div id="ownerMessages" style="margin-bottom:22px;"></div>' +
       // 교회 서류 보관함 — 최고 운영자와 그가 지정한 분만 (2026-11-26)
       '<div id="churchDocs" style="margin-bottom:22px;"></div>' +
+      // 최고 운영자(목사님)에게만 — 교회 서류 발급 신청 승인 (2026-12-12)
+      '<div id="docReqOwner" style="margin-bottom:22px;scroll-margin-top:90px;"></div>' +
       '<div id="dashScores"></div>' +
       '<h2 style="' + grp + 'margin-top:6px;">🕊 나의 신앙생활</h2>' +
       '<div id="dashQt" style="margin-bottom:22px;"></div>' +
@@ -128,6 +130,8 @@ console.log('[dashboard.js] v20260705qtfallback');
       '<h2 style="' + grp + '">💒 나의 교회생활</h2>' +
       '<div class="form-card" style="margin-bottom:22px;padding:16px 18px;"><h3 style="margin:0 0 10px;font-size:1rem;color:var(--accent,#1A3A2F);">💝 헌금</h3><div id="offeringList"><p class="qt-loading">불러오는 중…</p></div></div>' +
       '<div id="myDocs" style="margin-bottom:22px;"></div>' +
+      // 교회 서류(고유번호증·소속증명서) 발급 신청 — 정회원 (2026-12-12)
+      '<div id="docReq" style="margin-bottom:22px;scroll-margin-top:90px;"></div>' +
       '<div id="myGyojeok" style="margin-bottom:22px;scroll-margin-top:90px;"></div>' +
       '<div id="familyTree" style="margin-bottom:22px;"></div>' +
       '<p style="text-align:center;margin-top:14px;"><a class="btn btn-line" href="index.html#qt">이번 주 말씀·주보는 홈에서 보기 →</a></p>';
@@ -145,6 +149,8 @@ console.log('[dashboard.js] v20260705qtfallback');
     loadMyGyojeok();
     loadOwnerMessages();
     loadChurchDocs();
+    loadDocReq();
+    loadDocReqOwner();
   }
 
   /* ================= 악보집 단추 (2026-10-07 목사님 요청) =================
@@ -1252,6 +1258,175 @@ console.log('[dashboard.js] v20260705qtfallback');
       document.getElementById('cdFind').onclick = find;
       document.getElementById('cdQ').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); find(); } };
     }).catch(function (e) { el.innerHTML = '<p style="font-size:.84rem;color:#c0392b">열람자 목록을 불러오지 못했습니다: ' + esc(e.message) + '</p>'; });
+  }
+
+  /* ================= 교회 서류 발급 신청 (2026-12-12 목사님) =================
+     고유번호증·소속증명서 — 교적 인증된 정회원이 발행 사유를 적어 신청 → 목사님(최고 운영자)이 승인 →
+     승인 후 7일 안에 2번까지 내려받기. 내려받는 그림에는 '○○○ 님 · 용도 · 발급일'이 옅게 찍힌다(다른 데 돌려 쓰지 못하게).
+     DB 규칙·함수: supabase/doc_requests_20261212.sql. 새 신청 텔레그램 알림: tools/login_watch.py check_doc_requests. */
+  function drq(path, data) {
+    var url = window.SUPABASE_URL, ak = window.SUPABASE_ANON_KEY, tok = window.WPF && WPF.token();
+    if (!url || !ak || !tok) return Promise.reject(new Error('로그인이 필요합니다'));
+    return fetch(url.replace(/\/$/, '') + '/rest/v1/rpc/' + path, {
+      method: 'POST', headers: { apikey: ak, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(data || {})
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = t; }
+        if (!r.ok) throw new Error((j && j.message) || ('HTTP ' + r.status));
+        return j;
+      });
+    });
+  }
+  function drDay(t) { var x = new Date(t); return isNaN(x) ? '' : x.getFullYear() + '. ' + (x.getMonth() + 1) + '. ' + x.getDate(); }
+  function drWhen(t) { var x = new Date(t); return isNaN(x) ? '' : (x.getMonth() + 1) + '/' + x.getDate() + ' ' + ('0' + x.getHours()).slice(-2) + ':' + ('0' + x.getMinutes()).slice(-2); }
+  var DR_BADGE = { '대기': ['#fff6e0', '#8a5a00', '⏳ 승인 기다리는 중'], '승인': ['#e6f4ec', '#1d6b4a', '✅ 승인됨'], '거절': ['#fdecea', '#922b21', '거절됨'], '취소': ['#f0f3f7', '#7a8696', '취소함'] };
+  function drBadge(st) { var b = DR_BADGE[st] || DR_BADGE['취소']; return '<span style="display:inline-block;background:' + b[0] + ';color:' + b[1] + ';border-radius:999px;padding:2px 10px;font-size:.78rem;font-weight:700;white-space:nowrap">' + b[2] + '</span>'; }
+
+  function loadDocReq() {
+    var box = document.getElementById('docReq'); if (!box) return;
+    Promise.all([drq('doc_req_catalog'), drq('doc_req_mine')]).then(function (res) {
+      var cat = res[0] || [], mine = res[1] || [];
+      if (!cat.length && !mine.length) { box.innerHTML = ''; return; }        // 올라온 서류가 없으면 칸을 숨긴다
+      var html = '<div class="form-card" style="padding:16px 18px"><h3 style="margin:0 0 6px;font-size:1rem;color:var(--accent,#1A3A2F)">📑 교회 서류 발급 신청</h3>' +
+        '<p style="margin:0 0 12px;font-size:.86rem;color:#5a6b82;line-height:1.6">고유번호증·소속증명서가 필요하시면 어디에 쓰실지 적어 신청해 주세요. 담임목사님이 확인하고 승인하시면 <b>승인 후 7일 안에 2번까지</b> 여기서 내려받으실 수 있습니다. 내려받은 서류에는 신청하신 분 이름·용도·발급일이 옅게 찍힙니다.</p>';
+      if (cat.length) {
+        html += '<div style="display:grid;gap:8px;background:#f7f9f6;border:1px solid #e3e8e1;border-radius:10px;padding:12px">' +
+          '<label style="font-size:.86rem;font-weight:700">서류<select id="drDoc" style="display:block;width:100%;margin-top:4px;font:inherit;font-size:.95rem;border:1px solid #dde3ec;border-radius:8px;padding:8px 10px;background:#fff">' +
+          cat.map(function (c) { return '<option value="' + esc(c.doc_key) + '">' + esc(c.name) + (c.issued ? ' (발급 ' + esc(String(c.issued).slice(0, 10)) + ')' : '') + '</option>'; }).join('') + '</select></label>' +
+          '<label style="font-size:.86rem;font-weight:700">발행 사유 <span style="font-weight:400;color:#7a8696">(어디에 내실지)</span><textarea id="drWhy" rows="2" maxlength="300" placeholder="예: 회사 연말정산 기부금 공제 서류로 제출" style="display:block;width:100%;margin-top:4px;font:inherit;font-size:.95rem;border:1px solid #dde3ec;border-radius:8px;padding:8px 10px;resize:vertical"></textarea></label>' +
+          '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn btn-solid" id="drSend" style="padding:9px 18px">신청하기</button><span id="drMsg" style="font-size:.85rem;color:#5a6b82"></span></div></div>';
+      }
+      if (mine.length) {
+        html += '<h4 style="margin:16px 0 6px;font-size:.92rem;color:var(--accent,#1A3A2F)">내 신청</h4>' +
+          mine.map(function (r) {
+            var live = r.status === '승인' && r.expires_at && new Date(r.expires_at) > new Date() && r.takes_left > 0;
+            var right = '';
+            if (live) right = '<button type="button" class="btn btn-solid dr-take" data-id="' + r.id + '" style="padding:6px 14px;font-size:.86rem;white-space:nowrap">⬇ 내려받기 (' + r.takes_left + '번 남음)</button>';
+            else if (r.status === '대기') right = '<button type="button" class="btn btn-line dr-cancel" data-id="' + r.id + '" style="padding:4px 11px;font-size:.8rem">신청 취소</button>';
+            var sub = '신청 ' + drDay(r.created_at);
+            if (r.status === '승인') sub += live ? ' · ' + drDay(r.expires_at) + '까지 받을 수 있음' : ' · ' + (r.takes_left > 0 ? '받을 수 있는 기간이 지났습니다' : '2번 모두 받으셨습니다') + ' (필요하면 다시 신청)';
+            if (r.status === '거절' && r.decide_note) sub += ' · 까닭: ' + esc(r.decide_note);
+            return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 0;border-top:1px solid #f0f3f7">' +
+              '<div style="flex:1;min-width:200px"><b>' + esc(r.doc_name) + '</b> ' + drBadge(r.status) +
+              '<div style="font-size:.8rem;color:#7a8696;margin-top:3px">용도: ' + esc(r.purpose) + '</div><div style="font-size:.78rem;color:#9aa5b1">' + sub + '</div></div>' + right + '</div>';
+          }).join('');
+      }
+      box.innerHTML = html + '</div>';
+      var send = document.getElementById('drSend');
+      if (send) send.onclick = function () {
+        var why = (document.getElementById('drWhy').value || '').trim(), msg = document.getElementById('drMsg');
+        if (why.length < 4) { msg.style.color = '#c0392b'; msg.textContent = '발행 사유를 적어 주세요.'; return; }
+        send.disabled = true; msg.style.color = '#5a6b82'; msg.textContent = '보내는 중…';
+        drq('doc_req_apply', { p_doc_key: document.getElementById('drDoc').value, p_purpose: why }).then(function () {
+          alert('신청했습니다. 담임목사님이 확인하시면 이 칸에 [내려받기] 단추가 생깁니다.'); loadDocReq();
+        }, function (e) { send.disabled = false; msg.style.color = '#c0392b'; msg.textContent = e.message; });
+      };
+      Array.prototype.forEach.call(box.querySelectorAll('.dr-cancel'), function (b) {
+        b.onclick = function () { if (!confirm('이 신청을 취소할까요?')) return; drq('doc_req_cancel', { p_id: +b.dataset.id }).then(loadDocReq, function (e) { alert(e.message); }); };
+      });
+      Array.prototype.forEach.call(box.querySelectorAll('.dr-take'), function (b) {
+        b.onclick = function () {
+          if (!confirm('내려받으면 남은 횟수가 하나 줄어듭니다. 지금 받을까요?')) return;
+          var t = b.textContent; b.disabled = true; b.textContent = '준비 중…';
+          docReqDownload(+b.dataset.id).then(function () { setTimeout(loadDocReq, 800); }, function (e) { b.disabled = false; b.textContent = t; alert('받지 못했습니다: ' + e.message); });
+        };
+      });
+      if (location.hash === '#docReq') setTimeout(function () { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 200);
+    }).catch(function () { box.innerHTML = ''; });
+  }
+
+  /* 내려받기: 횟수 하나 쓰기 → 2분짜리 허락으로 1분짜리 열람 주소 → 그림이면 글씨를 찍어 저장 */
+  function docReqDownload(id) {
+    var url = window.SUPABASE_URL.replace(/\/$/, ''), ak = window.SUPABASE_ANON_KEY;
+    return drq('doc_req_take', { p_id: id }).then(function (info) {
+      return fetch(url + '/storage/v1/object/sign/church-docs/' + info.file_key.split('/').map(encodeURIComponent).join('/'), {
+        method: 'POST', headers: { apikey: ak, Authorization: 'Bearer ' + WPF.token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: 60 })
+      }).then(function (x) { return x.json(); }).then(function (sg) {
+        if (!sg || !sg.signedURL) throw new Error((sg && sg.message) || '파일 주소를 받지 못했습니다');
+        return fetch(url + '/storage/v1' + sg.signedURL);
+      }).then(function (r) { if (!r.ok) throw new Error('파일을 받지 못했습니다(HTTP ' + r.status + ')'); return r.blob(); })
+        .then(function (blob) {
+          var today = new Date(), ymd = today.getFullYear() + ('0' + (today.getMonth() + 1)).slice(-2) + ('0' + today.getDate()).slice(-2);
+          var base = (info.doc_name || '교회서류').replace(/\s+/g, '') + '_노진교회_' + ymd;
+          var mime = info.mime || blob.type || '';
+          if (!/^image\//.test(mime)) return drSave(blob, base + (/pdf/.test(mime) ? '.pdf' : ''));   // PDF 는 그대로(글씨 못 찍음)
+          return drStamp(blob, info, today).then(function (b2) { return drSave(b2, base + '.jpg'); });
+        });
+    });
+  }
+  function drSave(blob, name) {
+    var a = document.createElement('a'), u = URL.createObjectURL(blob);
+    a.href = u; a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 4000);
+  }
+  function drStamp(blob, info, today) {
+    return new Promise(function (ok, no) {
+      var img = new Image(), u = URL.createObjectURL(blob);
+      img.onload = function () {
+        var W = img.naturalWidth, H = img.naturalHeight, c = document.createElement('canvas'); c.width = W; c.height = H;
+        var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0);
+        var day = today.getFullYear() + '. ' + (today.getMonth() + 1) + '. ' + today.getDate() + '.';
+        var line = (info.who ? info.who + ' 님 제출용' : '제출용') + ' · ' + (info.purpose || '').slice(0, 40) + ' · ' + day + ' 노진교회 발급';
+        // 옅은 비스듬한 글씨를 고르게
+        var fs = Math.max(14, Math.round(Math.min(W, H) / 34));
+        g.save(); g.translate(W / 2, H / 2); g.rotate(-Math.PI / 7);
+        g.font = '700 ' + fs + 'px "Noto Sans KR", "Malgun Gothic", sans-serif'; g.fillStyle = 'rgba(26,58,47,0.13)'; g.textAlign = 'center';
+        var step = fs * 5.2, span = Math.hypot(W, H);
+        for (var y = -span / 2; y < span / 2; y += step) g.fillText(line, (Math.round(y / step) % 2) * fs * 6, y);
+        g.restore();
+        // 아래 띠에 또렷하게 한 줄
+        var bs = Math.max(13, Math.round(W / 60)), bh = Math.round(bs * 2.1);
+        g.fillStyle = 'rgba(255,255,255,0.88)'; g.fillRect(0, H - bh, W, bh);
+        g.font = '500 ' + bs + 'px "Noto Sans KR", "Malgun Gothic", sans-serif'; g.fillStyle = '#1A3A2F'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(line, W / 2, H - bh / 2, W - bs * 2);
+        URL.revokeObjectURL(u);
+        c.toBlob(function (b) { b ? ok(b) : no(new Error('그림을 만들지 못했습니다')); }, 'image/jpeg', 0.92);
+      };
+      img.onerror = function () { URL.revokeObjectURL(u); no(new Error('그림 파일을 읽지 못했습니다')); };
+      img.src = u;
+    });
+  }
+
+  /* 최고 운영자(목사님)만: 들어온 신청을 보고 승인·거절 */
+  function loadDocReqOwner() {
+    var box = document.getElementById('docReqOwner'); if (!box) return;
+    drq('am_owner').then(function (ok) {
+      if (ok !== true) { box.innerHTML = ''; return; }
+      return drq('doc_req_list').then(function (rows) {
+        rows = rows || [];
+        var wait = rows.filter(function (r) { return r.status === '대기'; }), done = rows.filter(function (r) { return r.status !== '대기'; });
+        if (!rows.length) { box.innerHTML = ''; return; }
+        function who(r) { return esc(r.member_name || r.name || '(이름 없음)') + (r.role ? ' <span style="color:#7a8696;font-size:.8rem">' + esc(r.role) + '</span>' : ''); }
+        var html = '<div class="form-card" style="padding:16px 18px;' + (wait.length ? 'border:2px solid #d9a441;' : '') + '"><h3 style="margin:0 0 6px;font-size:1rem;color:var(--accent,#1A3A2F)">📥 서류 발급 신청' + (wait.length ? ' <span style="background:#c0392b;color:#fff;border-radius:999px;padding:1px 9px;font-size:.8rem">' + wait.length + '</span>' : '') + '</h3>' +
+          '<p style="margin:0 0 10px;font-size:.84rem;color:#5a6b82">승인하시면 그분이 7일 안에 2번까지 내려받습니다. 받은 서류에는 이름·용도·발급일이 찍힙니다.</p>';
+        html += wait.length ? wait.map(function (r) {
+          return '<div style="padding:10px 0;border-top:1px solid #f0f3f7"><div><b>' + who(r) + '</b> — ' + esc(r.doc_name) + ' <span style="color:#9aa5b1;font-size:.78rem">' + esc(drWhen(r.created_at)) + '</span></div>' +
+            '<div style="font-size:.88rem;margin:4px 0 8px;background:#f7f9f6;border-radius:8px;padding:7px 10px">용도: ' + esc(r.purpose) + '</div>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn btn-solid dro-ok" data-id="' + r.id + '" data-name="' + esc(r.member_name || r.name) + '" style="padding:6px 16px;font-size:.86rem">승인</button>' +
+            '<button type="button" class="btn btn-line dro-no" data-id="' + r.id + '" data-name="' + esc(r.member_name || r.name) + '" style="padding:6px 14px;font-size:.86rem;color:#c0392b">거절</button></div></div>';
+        }).join('') : '<p style="margin:0;color:#9aa5b1;font-size:.88rem">기다리는 신청이 없습니다.</p>';
+        if (done.length) html += '<details style="margin-top:10px"><summary style="cursor:pointer;font-size:.86rem;color:#5a6b82">지난 신청 ' + done.length + '건</summary>' +
+          done.map(function (r) {
+            return '<div style="font-size:.82rem;color:#5a6b82;padding:5px 0;border-top:1px solid #f4f6f9">' + esc(drWhen(r.created_at)) + ' · <b>' + esc(r.member_name || r.name) + '</b> · ' + esc(r.doc_name) + ' · ' + drBadge(r.status) +
+              (r.status === '승인' ? ' 받은 횟수 ' + r.takes + '/' + r.max_takes : '') + '<div style="color:#9aa5b1">용도: ' + esc(r.purpose) + (r.decide_note ? ' · 메모: ' + esc(r.decide_note) : '') + '</div></div>';
+          }).join('') + '</details>';
+        box.innerHTML = html + '</div>';
+        Array.prototype.forEach.call(box.querySelectorAll('.dro-ok'), function (b) {
+          b.onclick = function () {
+            if (!confirm(b.dataset.name + ' 님의 신청을 승인할까요? (7일 안에 2번 내려받을 수 있게 됩니다)')) return;
+            drq('doc_req_decide', { p_id: +b.dataset.id, p_ok: true }).then(loadDocReqOwner, function (e) { alert('승인하지 못했습니다: ' + e.message); });
+          };
+        });
+        Array.prototype.forEach.call(box.querySelectorAll('.dro-no'), function (b) {
+          b.onclick = function () {
+            var why = prompt(b.dataset.name + ' 님께 보일 거절 까닭을 적어 주세요(비워도 됩니다).', '');
+            if (why === null) return;
+            drq('doc_req_decide', { p_id: +b.dataset.id, p_ok: false, p_note: why }).then(loadDocReqOwner, function (e) { alert('거절하지 못했습니다: ' + e.message); });
+          };
+        });
+        if (location.hash === '#docReqOwner') setTimeout(function () { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 200);
+      });
+    }).catch(function () { box.innerHTML = ''; });
   }
 
   /* ================= 받은 메시지 (최고 운영자만, 2026-10-07) =================
