@@ -38,7 +38,17 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-BULLETIN_ROOT = Path(r"C:\Users\PC\Desktop\노진교회\2026주보")
+def _bulletin_root():
+    """가장 새 「○○○○주보」 폴더 — 해가 바뀌어 2027주보 가 생기면 그쪽 (2026-11-26 점검)"""
+    base = Path(r"C:\Users\PC\Desktop\노진교회")
+    try:
+        found = sorted(p for p in base.glob("20??주보") if p.is_dir())
+    except OSError:
+        found = []
+    return found[-1] if found else base / "2026주보"
+
+
+BULLETIN_ROOT = _bulletin_root()
 SITE_URL = "https://nojin.kr/affairs.html"
 DEBUG_PORT = 9317
 PROFILE_DIR = Path(r"C:\Users\PC\AppData\Local\ChurchBulletinBrowser")

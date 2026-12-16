@@ -502,8 +502,8 @@ def add_new_songs(st, date, songs):
     for title, png in songs:
         title, key = _split_key(title)
         k = _song_key(title)
-        if not k or re.match(r"^찬양악보\d+$", k) or "새찬송가" in title:
-            continue
+        if not k or re.match(r"^찬양악보\d+$", k) or "새찬송가" in title or re.match(r"^\s*\d{1,3}\s*장", title):
+            continue   # 「240장 주가 맡긴 모든 역사」처럼 장 번호로 시작하면 새찬송가(11/18)
         have = known.get(k, set())
         if "*" in have or (have and (not key or key in have)):
             continue

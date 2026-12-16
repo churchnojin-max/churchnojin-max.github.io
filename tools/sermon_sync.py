@@ -70,7 +70,7 @@ SUPABASE_URL = "https://vwuzmklacdwiqyqjrxyt.supabase.co"   # js/config.js 와 �
 BUCKET = "private_files"   # 설교 원고는 비공개 보관함에 둔다(2026-10-03, supabase/private_files_bucket.sql)
 PREACHER = "손병민 담임목사"
 
-SKIP_NAME = re.compile(r"^\[준비메모\]|찬양|^~\$")
+SKIP_NAME = re.compile(r"^\[준비메모\]|찬양|^~\$|말씀정리|한장정리|성도용")   # 11/14: 성도용 말씀정리 PDF가 원고 대신 올라감
 EXTS = {".hwpx", ".pdf", ".docx"}
 TEXT_PRIORITY = {".hwpx": 0, ".docx": 1, ".pdf": 2}   # 글을 읽을 때 문단이 살아 있는 쪽을 먼저
 
@@ -390,6 +390,14 @@ def read_header(lines, p: Path, base: dt.date):
         m = re.match(r"^([가-힣]+)\s*\(\s*(\d+)", p.stem)   # 에베소서(3) → 에베소서 3강
         if m:
             title = f"{m.group(1)} {m.group(2)}강"
+    if not title:
+        # 「물극필반 (2)」처럼 번호가 붙은 제목은 위에서 강해 번호 줄(JUNK_LINE)로 건너뛴다.
+        # 다른 제목을 끝내 못 찾았을 때에만 그 줄을 제목으로 쓴다(2026-11-28, 11/22·11/29 낮 설교가 안 올라감).
+        for i in range(head_n):
+            t = lines[i].strip()
+            if re.match(r"^[가-힣][가-힣 ]*\s*\(\s*\d{1,2}\s*\)$", t) and not whole_ref(t):
+                title, title_idx = clean_title(t), i
+                break
     body_start = first_verse if first_verse is not None else (title_idx + 1 if title_idx >= 0 else 0)
     return title, scripture, date, body_start
 
