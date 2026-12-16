@@ -28,3 +28,8 @@ tools/*_state.json
 .stfolder/
 .stignore
 *.sync-conflict*
+
+# Astro 새 판(2026-12-15) — 부품·빌드 결과는 저장소에 넣지 않음
+astro/node_modules/
+astro/.astro/
+astro/dist/

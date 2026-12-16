@@ -1,0 +1,49 @@
+/* 준비.py 가 만든 파일 — 직접 고치지 말 것. 옛 글꼴을 쓰던 곳을 새 두 글꼴로 돌린다 */
+body{font-family:var(--nj-sans)}
+.logo-en{font-family:var(--nj-serif)}
+.nav-menu a{font-family:var(--nj-sans)}
+.hero-tagline{font-family:var(--nj-sans)}
+.hero-card h3{font-family:var(--nj-sans)}
+.ws-date{font-family:var(--nj-serif)}
+.sermon-media-meta{font-family:var(--nj-serif)}
+.hero-since{font-family:var(--nj-serif)}
+.eyebrow{font-family:var(--nj-serif)}
+.w-en{font-family:var(--nj-serif)}
+.sermon-btn{font-family:var(--nj-sans)}
+.qt-year-label{font-family:var(--nj-serif)}
+.qt-dl-item{font-family:var(--nj-sans)}
+.qt-d-date{font-family:var(--nj-serif)}
+.qt-d-sec p{font-family:var(--nj-sans)}
+.bulletin-controls select,
+.bulletin-controls input{font-family:var(--nj-sans)}
+.bulletin-card .b-date{font-family:var(--nj-serif)}
+.m-order li::before{font-family:var(--nj-serif)}
+.m-news li::before{font-family:var(--nj-serif)}
+.news-no{font-family:var(--nj-serif)}
+.loc-label{font-family:var(--nj-serif)}
+.page-hero .ph-eyebrow{font-family:var(--nj-serif)}
+.block-head .eyebrow2{font-family:var(--nj-serif)}
+.entry-num{font-family:var(--nj-serif)}
+.cta-flow .cta-eyebrow{font-family:var(--nj-serif)}
+.welcome-step .ws-num{font-family:var(--nj-serif)}
+.roadmap-step .rm-stage{font-family:var(--nj-serif)}
+.hn-cap span{font-family:var(--nj-serif)}
+.timeline-item .tl-year{font-family:var(--nj-serif)}
+.prayer-request .eyebrow2{font-family:var(--nj-serif)}
+.br-cover-eyebrow{font-family:var(--nj-serif)}
+.br-part-no{font-family:var(--nj-serif)}
+.br-ch-no{font-family:var(--nj-serif)}
+.ss-head .eyebrow2{font-family:var(--nj-serif)}
+.ss-key{font-family:var(--nj-serif)}
+.ng-grow-eyebrow{font-family:var(--nj-serif)}
+.phs-text b{font-family:var(--nj-serif)}
+.logo-kr, .logo-txt .logo-kr, .footer-brand .logo-kr, .logo-denom, .ss-name, .ss-denom{font-family:var(--nj-serif)}
+.sv-line sup{font-family:var(--nj-sans)}
+.ws-quote-more{font-family:var(--nj-sans)}
+.hn-day-date small{font-family:var(--nj-serif)}
+.sv-link{font-family:var(--nj-sans)}
+.gd-role{font-family:var(--nj-sans)}
+.ph-pen .pen-text{font-family:var(--nj-serif)}
+.wr-q span{font-family:var(--nj-sans)}
+.ss-en{font-family:var(--nj-serif)}
+.eyebrow{font-family:var(--nj-sans)}

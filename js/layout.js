@@ -118,7 +118,7 @@
     const snapStops = () => {
       const maxY = root.scrollHeight - window.innerHeight;
       const stops = [];
-      document.querySelectorAll("body > section").forEach((s) => {
+      document.querySelectorAll("body > section, body > main > section").forEach((s) => {
         if (s.hidden || getComputedStyle(s).scrollSnapAlign.indexOf("start") === -1) return;
         stops.push({ top: s.offsetTop, bottom: s.offsetTop + s.offsetHeight });
       });
@@ -184,7 +184,7 @@
       if (!el || el.closest(".pop-src")) return;                 // 팝업 속 내용은 SitePopup 이 연다
       e.preventDefault();
       try { history.replaceState(null, "", url.hash); } catch (err) {}
-      const sec = el.closest("body > section") || el;
+      const sec = el.closest("body > section, body > main > section") || el;
       go(sec.getBoundingClientRect().top + window.scrollY);
     });
     window.__snapGlideTo = go;   // '맨 위로' 버튼 등에서 같이 쓴다
@@ -302,7 +302,7 @@
               const el = document.getElementById(it.href.slice(1));
               return !!el && !el.hidden;
             })
-        : Array.prototype.slice.call(document.querySelectorAll("body > section[id]"))
+        : Array.prototype.slice.call(document.querySelectorAll("body > section[id], body > main > section[id]"))
             .filter((s) => !s.hidden)
             .map((s) => { const h = s.querySelector("h2"); return h ? { href: "#" + s.id, label: (s.getAttribute("data-toc") || h.textContent).trim() } : null; })
             .filter(Boolean);
@@ -315,7 +315,7 @@
       buildToc();
       // 팟캐스트처럼 내용이 있을 때만 나타나는 화면이 뒤늦게 열리면 차례도 다시 만든다
       const mo = new MutationObserver(buildToc);
-      document.querySelectorAll("body > section[id]").forEach((s) => mo.observe(s, { attributes: true, attributeFilter: ["hidden"] }));
+      document.querySelectorAll("body > section[id], body > main > section[id]").forEach((s) => mo.observe(s, { attributes: true, attributeFilter: ["hidden"] }));
     }
   }
 

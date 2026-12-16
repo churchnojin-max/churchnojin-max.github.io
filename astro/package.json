@@ -1,0 +1,18 @@
+{
+  "name": "nojin-public",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "python -X utf8 준비.py && astro build && node 옛css_줄이기.mjs",
+    "preview-copy": "python -X utf8 미리보기판_만들기.py"
+  },
+  "dependencies": {
+    "@fontsource/gowun-batang": "^5.3.1",
+    "astro": "^5.18.2",
+    "pretendard": "^1.3.9",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "purgecss": "^9.1.0"
+  }
+}
