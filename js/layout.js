@@ -62,6 +62,8 @@
       // 재정부 청구·결재(2026-12-01): 영수증 청구→재정부 확인→담임목사 결재→지급, 헌금 계수. 앞의 "!" = 관리자라도 이 권한이 있어야만 보임
       // (지금은 목사님만 — supabase/fin_claims_20261201.sql 의 fin_can_claim()·fin_is_staff())
       { href: "claims.html", label: "재정부 청구·결재", perm: "!canClaims|finStaff" },
+      // 영수증 올리기(2026-12-19): 휴대폰으로 찍어 올리면 목사님 몫은 사무실 PC 목회 작업실 「영수증 청구」로(receipt.html · js/receipt.js)
+      { href: "receipt.html", label: "영수증 올리기", perm: "!canClaims" },
     ] },
     // 사이트맵: 상단 메뉴는 4개로 간소화하기 위해 빼고, 푸터에서만 보이게 함(footerOnly)
     { href: "sitemap.html", label: "사이트맵", footerOnly: true },

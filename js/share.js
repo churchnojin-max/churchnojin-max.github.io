@@ -122,6 +122,24 @@
       </div>`;
 
     document.getElementById("shareGo").addEventListener("click", () => doUpload(files));
+    offerReceipt();
+  }
+
+  // 영수증 올리기(2026-12-19): 청구 권한이 있는 분에게만 [영수증으로 보내기] — 공유된 사진을 그대로 receipt.html 로 넘긴다
+  // (IndexedDB 를 지우지 않고 넘기면 receipt.html 이 ?shared=1 로 읽고 지운다)
+  async function offerReceipt() {
+    try {
+      const p = await api("POST", "rpc/my_perms", {});
+      if (!p || !p.canClaims) return;
+      const card = box.querySelector(".share-card");
+      if (!card) return;
+      const div = document.createElement("div");
+      div.style.cssText = "margin:0 0 14px;padding:12px 14px;border-radius:12px;background:#f3f6f4;border:1px solid #d6e2da";
+      div.innerHTML = '<b>🧾 영수증인가요?</b><br><span class="share-note">앨범이 아니라 목회 작업실 「영수증 청구」로 보냅니다.</span>' +
+        '<a class="btn btn-solid" style="display:block;text-align:center;margin-top:10px" href="receipt.html?shared=1">영수증으로 보내기</a>';
+      const h = card.querySelector("h3");
+      if (h) h.after(div); else card.prepend(div);
+    } catch (e) { /* 권한을 못 읽으면 앨범 올리기만 */ }
   }
 
   async function doUpload(files) {

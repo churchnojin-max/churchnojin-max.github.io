@@ -14,6 +14,9 @@
     { "src": "images/icon-512.png?v=20260926icon2", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "images/icon-maskable-512.png?v=20260926icon2", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
+  "shortcuts": [
+    { "name": "영수증 올리기", "short_name": "영수증", "url": "./receipt.html?source=pwa", "icons": [{ "src": "images/icon-192.png?v=20260926icon2", "sizes": "192x192" }] }
+  ],
   "share_target": {
     "action": "./share.html",
     "method": "POST",

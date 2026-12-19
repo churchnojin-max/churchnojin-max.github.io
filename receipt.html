@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko" class="big-text">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>영수증 올리기 | ○○교회</title>
+  <meta name="robots" content="noindex" />
+  <link rel="manifest" href="manifest.json?v=20260730lib13" />
+  <meta name="theme-color" content="#1A3A2F" />
+  <link rel="icon" href="images/favicon-32.png?v=20260926icon2" />
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png?v=20260926icon2" />
+  <meta name="apple-mobile-web-app-title" content="○○교회" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+KR:wght@400;600;700&family=Cormorant+Garamond:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=20261121pair" />
+  <link rel="stylesheet" href="css/refresh.css?v=20261209lx16" />
+  <style>
+    /* 영수증 올리기 (2026-12-19 목사님: "영수증 같은 것은 폰으로 하게 되니까") — 휴대폰에서 찍어 올리면
+       목사님 몫은 사무실 PC 의 목회 작업실 「영수증 청구」 묶음으로 내려간다(D:\클코저장소\영수증청구\폰영수증받기.py).
+       사진: 비공개 보관함 receipts/<내 uid>/inbox/<날짜>/<해시>.jpg — 넣기만 되고 지우기는 아무도 못 함. */
+    .rcp{max-width:560px;margin:0 auto;--g:#1A3A2F;--gold:#BFA06C;--red:#b3402f;--ok:#2f7a4a;--ln:#e3dfd2;--mut:#6b6b62}
+    .rcp-card{background:#fff;border:1px solid var(--ln);border-radius:14px;padding:18px;margin:0 0 14px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+    .rcp-card h3{margin:0 0 6px;font-size:1.15rem;color:var(--g)}
+    .rcp-note{color:var(--mut);font-size:.95rem;line-height:1.55;margin:4px 0 0}
+    .rcp-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 4px}
+    .rcp-pick button{border:0;border-radius:14px;padding:20px 8px;font:inherit;font-size:1.08rem;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px}
+    .rcp-pick .cam{background:var(--g);color:#fff}
+    .rcp-pick .gal{background:#eee9da;color:#2b2b26}
+    .rcp-pick b{font-size:2rem;line-height:1}
+    .rcp-thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 0}
+    .rcp-th{position:relative;border-radius:10px;overflow:hidden;background:#f3f1ea;aspect-ratio:3/4}
+    .rcp-th img{width:100%;height:100%;object-fit:cover;display:block}
+    .rcp-th .x{position:absolute;top:4px;right:4px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:1.1rem;cursor:pointer}
+    .rcp-th .st{position:absolute;left:0;right:0;bottom:0;padding:3px 6px;font-size:.8rem;color:#fff;background:rgba(26,58,47,.8);text-align:center}
+    .rcp-th .st.err{background:rgba(179,64,47,.9)}
+    .rcp-go{display:block;width:100%;margin:14px 0 0;border:0;border-radius:12px;padding:16px;font:inherit;font-size:1.1rem;font-weight:700;background:var(--gold);color:#1d1d1a;cursor:pointer}
+    .rcp-go:disabled{opacity:.45;cursor:default}
+    .rcp-msg{margin:10px 0 0;font-size:.98rem;line-height:1.5}
+    .rcp-msg.ok{color:var(--ok)} .rcp-msg.err{color:var(--red)}
+    .rcp-dest{display:flex;gap:8px;align-items:center;margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#f3f6f4;color:var(--g);font-size:.95rem}
+    .rcp-list{list-style:none;margin:8px 0 0;padding:0}
+    .rcp-list li{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed var(--ln);font-size:.95rem}
+    .rcp-list li span:last-child{color:var(--mut)}
+    .rcp-steps{margin:8px 0 0 1.2em;padding:0;line-height:1.7;font-size:.95rem;color:#3a3a35}
+  </style>
+</head>
+<body>
+
+  <section class="page-hero">
+    <p class="ph-eyebrow">RECEIPT</p>
+    <h1>영수증 올리기</h1>
+    <p>휴대폰으로 영수증을 찍어 바로 올립니다</p>
+  </section>
+
+  <section class="block">
+    <div class="container rcp">
+      <div id="rcpRoot"><p class="qt-loading">권한 확인 중입니다…</p></div>
+    </div>
+  </section>
+
+  <script src="js/church.js?v=20260926denom"></script>
+  <script src="js/brand.js?v=1"></script>
+  <script src="js/config.js?v=20261120lib"></script>
+  <script src="js/layout.js?v=20261219rcp"></script>
+  <script src="js/bulletins.js?v=20261005member"></script>
+  <script src="js/main.js?v=20261126word"></script>
+  <script src="js/finance-api.js?v=20261010cap"></script>
+  <script src="js/receipt.js?v=20261219a"></script>
+</body>
+</html>
