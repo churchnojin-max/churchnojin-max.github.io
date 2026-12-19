@@ -76,6 +76,64 @@ $$;
 revoke all on function public.fin_my_claim_role() from public, anon;
 grant execute on function public.fin_my_claim_role() to authenticated;
 
--- 확인: 권한 받은 사람 수(처음엔 0), 함수 있는지
+-- ── 지출 청구서 양식(2026-12-19 목사님 최종본과 같게): 영수증 줄마다 항목·결제, 청구서마다 메모 ──
+--    항목 = 비품·시설보수 / 목활비 / 차량유지보수 / 주유비 / 기타
+alter table public.fin_claim_lines add column if not exists cat text;
+alter table public.fin_claim_lines add column if not exists pay text;
+alter table public.fin_claim_lines add column if not exists memo text;   -- 청구서 「비고」 칸(청구한 분이 적음)
+alter table public.fin_claims add column if not exists memo text;
+
+create or replace function public.fin_claim_submit(p jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare cid bigint; no text; tot bigint := 0; e jsonb; b record; nm text := public.fin_my_name(); yr text := to_char(now() at time zone 'Asia/Seoul', 'YYYY'); seq int;
+begin
+  if not public.fin_can_claim() then raise exception '청구 권한이 없습니다.'; end if;
+  if coalesce(trim(p->>'title'),'') = '' then raise exception '무엇에 썼는지 적어 주세요.'; end if;
+  if coalesce(trim(p->>'bank_account'),'') = '' then raise exception '받을 계좌를 적어 주세요.'; end if;
+  if jsonb_array_length(coalesce(p->'lines','[]')) = 0 then raise exception '영수증을 한 장 이상 넣어 주세요.'; end if;
+  for e in select * from jsonb_array_elements(p->'lines') loop
+    if coalesce((e->>'amt')::bigint, 0) <= 0 then raise exception '금액이 0원인 줄이 있습니다.'; end if;
+    if nullif(e->>'img_hash','') is not null and exists (select 1 from public.fin_claim_lines l join public.fin_claims c on c.id = l.claim_id
+         where c.status <> 9 and l.img_hash = e->>'img_hash') then
+      raise exception '같은 영수증 사진이 이미 청구되어 있습니다. 그 줄을 빼 주세요.';
+    end if;
+    if nullif(e->>'img_path','') is not null and split_part(e->>'img_path', '/', 1) <> auth.uid()::text then
+      raise exception '사진 경로가 맞지 않습니다.';
+    end if;
+    tot := tot + (e->>'amt')::bigint;
+  end loop;
+  select g.name as dept, m.name as item into b from public.budget m
+    left join public.budget g on g.code = substr(m.code, 1, 3) || '0000' and g.code <> m.code
+    where m.code = nullif(p->>'budget_code','') and m.atype = '지출';
+  perform pg_advisory_xact_lock(hashtext('fin_claim_no'));
+  select coalesce(max(split_part(claim_no, '-', 3)::int), 0) + 1 into seq from public.fin_claims where claim_no like 'C-' || yr || '-%';
+  no := 'C-' || yr || '-' || lpad(seq::text, 4, '0');
+  insert into public.fin_claims (claim_no, claimant, claimant_name, budget_code, dept, item, title, bank_account, total, memo)
+  values (no, auth.uid(), nm, case when b.item is null then null else p->>'budget_code' end,
+          coalesce(b.dept, case when b.item is null then '예산 항목 정하기 전' end), coalesce(b.item, '기타 지출'),
+          trim(p->>'title'), trim(p->>'bank_account'), tot, nullif(trim(coalesce(p->>'memo','')), ''))
+  returning id into cid;
+  insert into public.fin_claim_lines (claim_id, rdate, store, amount, img_path, img_hash, note, cat, pay, memo)
+  select cid, nullif(x->>'date','')::date, x->>'store', (x->>'amt')::bigint, nullif(x->>'img_path',''), nullif(x->>'img_hash',''), x->>'note',
+         case when x->>'cat' in ('비품·시설보수', '목활비', '차량유지보수', '주유비', '기타') then x->>'cat' else '기타' end,
+         nullif(trim(coalesce(x->>'pay','')), ''), nullif(trim(coalesce(x->>'memo','')), '')
+    from jsonb_array_elements(p->'lines') x;
+  insert into public.fin_claim_log (claim_id, who_name, act) values (cid, nm, '제출');
+  return jsonb_build_object('ok', true, 'id', cid, 'claim_no', no, 'total', tot);
+end $$;
+revoke all on function public.fin_claim_submit(jsonb) from public, anon;
+grant execute on function public.fin_claim_submit(jsonb) to authenticated;
+
+-- 청구서 결재란: 담임목사 본인 청구면 재정부장 전결로 찍으려고 — 최고 운영자 uid (청구·재정부만)
+create or replace function public.fin_owner_uids()
+returns json language sql security definer stable
+set search_path = public as $$
+  select case when public.fin_can_claim() or public.fin_is_staff()
+    then coalesce((select json_agg(uid) from public.site_owners), '[]'::json) else '[]'::json end
+$$;
+revoke all on function public.fin_owner_uids() from public, anon;
+grant execute on function public.fin_owner_uids() to authenticated;
+
+-- 확인: 권한 받은 사람 수(처음엔 0), 함수 있는지(5)
 select (select count(*) from public.member_links where claim_role is not null) as claim_users,
-       (select count(*) from pg_proc where proname in ('fin_can_claim', 'list_claim_access', 'set_claim_access', 'fin_my_claim_role')) as functions_4;
+       (select count(*) from pg_proc where proname in ('fin_can_claim', 'list_claim_access', 'set_claim_access', 'fin_my_claim_role', 'fin_owner_uids')) as functions_5;
