@@ -439,7 +439,11 @@
         sb.rpc("admin_special_requests").then(r => r.data || [], () => []),
         sb.from("site_messages").select("id,sender_name,kind,created_at").is("checked_at", null).order("created_at", { ascending: false }).limit(20).then(r => r.data || [], () => [])
       ]);
-      const pend = acc.filter(u => u.status !== "정회원" && u.status !== "외부성도" && !u.isAdmin && !u.is_admin && !u.suspended);
+      // 목사님 본인의 다른 계정(카카오·이메일 두 개)은 빼기(12/19): 내 계정, 그리고 내 이름과 같은 이름
+      let myName = "";
+      try { const me = await sb.from("profiles").select("name").eq("id", user.id).maybeSingle(); myName = (me.data && me.data.name) || ""; } catch (_) {}
+      const pend = acc.filter(u => u.status !== "정회원" && u.status !== "외부성도" && !u.isAdmin && !u.is_admin && !u.suspended &&
+        u.uid !== user.id && !(myName && u.name === myName));
       const spq = sp.filter(q => q.status === "pending");
       if (!pend.length && !spq.length && !msg.length) return;
       sessionStorage.setItem("nojin_owner_alert", user.id);
