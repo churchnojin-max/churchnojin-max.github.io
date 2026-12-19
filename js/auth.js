@@ -423,6 +423,40 @@
     if (provider !== "email" && !meta.real_name && !asked) await askRealName(meta.name || meta.nickname || "");
     showPendingNotice(user);
     showGyojeokCheck(user);
+    showOwnerAlerts(user);
+  }
+
+  // 2026-12-19 목사님: 로그인하면 대시보드에 안 가도 새 가입(승인 대기)·특별 승인 신청·확인 안 한 메시지가 있으면 바로 창으로 알린다.
+  //   최고 운영자만. 한 탭에서 한 번만(닫으면 그 탭에서는 다시 안 뜸). 대시보드 화면에서는 이미 보이므로 띄우지 않는다.
+  async function showOwnerAlerts(user) {
+    try {
+      if (/dashboard\.html/.test(location.pathname)) return;
+      if (sessionStorage.getItem("nojin_owner_alert") === user.id) return;
+      const own = await sb.rpc("am_owner");
+      if (own.error || own.data !== true) return;
+      const [acc, sp, msg] = await Promise.all([
+        sb.rpc("list_access").then(r => r.data || [], () => []),
+        sb.rpc("admin_special_requests").then(r => r.data || [], () => []),
+        sb.from("site_messages").select("id,sender_name,kind,created_at").is("checked_at", null).order("created_at", { ascending: false }).limit(20).then(r => r.data || [], () => [])
+      ]);
+      const pend = acc.filter(u => u.status !== "정회원" && u.status !== "외부성도" && !u.isAdmin && !u.is_admin && !u.suspended);
+      const spq = sp.filter(q => q.status === "pending");
+      if (!pend.length && !spq.length && !msg.length) return;
+      sessionStorage.setItem("nojin_owner_alert", user.id);
+      const e = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      const sec = (title, items) => items.length ? '<div style="margin:12px 0 0"><b style="color:#1A3A2F">' + title + ' ' + items.length + '건</b><ul style="margin:6px 0 0;padding-left:20px;line-height:1.7">' + items.slice(0, 6).map(t => "<li>" + t + "</li>").join("") + (items.length > 6 ? "<li>…</li>" : "") + "</ul></div>" : "";
+      const ov = document.createElement("div");
+      ov.style.cssText = "position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px";
+      ov.innerHTML = '<div role="dialog" aria-label="확인할 일" style="background:#fffdf6;max-width:400px;width:100%;border-radius:16px;padding:20px 20px 16px;box-shadow:0 16px 48px rgba(0,0,0,.35);font-size:.95rem;color:#222">' +
+        '<h3 style="margin:0;color:#1A3A2F;font-size:1.12rem">🔔 목사님, 확인하실 일이 있습니다</h3>' +
+        sec("🙋 새 가입(승인 대기)", pend.map(u => e(u.name || "(이름 없음)"))) +
+        sec("📝 특별 승인 신청", spq.map(q => e(q.name) + (q.church ? " (" + e(q.church) + ")" : ""))) +
+        sec("✉ 확인 안 한 메시지", msg.map(m => e(m.sender_name || "(이름 없음)") + " — " + (m.kind === "교적수정" ? "교적 수정 요청" : "문의"))) +
+        '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px"><button type="button" class="oa-later" style="border:1px solid #ccc;background:#fff;border-radius:20px;padding:8px 16px;cursor:pointer">나중에</button>' +
+        '<a href="dashboard.html" style="background:#1A3A2F;color:#fff;border-radius:20px;padding:8px 18px;text-decoration:none;font-weight:700">대시보드에서 처리</a></div></div>';
+      ov.addEventListener("click", ev => { if (ev.target === ov || ev.target.classList.contains("oa-later")) ov.remove(); });
+      document.body.appendChild(ov);
+    } catch (_) {}
   }
 
   // 정회원 승인 전인지(운영진 제외). 확인이 안 되면 false
