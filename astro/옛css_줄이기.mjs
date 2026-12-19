@@ -8,9 +8,11 @@ const A = path.dirname(fileURLToPath(import.meta.url)); const ROOT = path.resolv
 const htmls = fs.readdirSync(DIST).filter((f) => f.endsWith('.html')).map((f) => path.join(DIST, f));
 const js = new Set();
 for (const h of htmls) for (const m of fs.readFileSync(h, 'utf8').matchAll(/src="(js\/[^"?]+)/g)) js.add(path.join(ROOT, m[1]));
+// 화면이 눌렀을 때 뒤늦게 불러오는 js(주보 예배 순서의 악보·교독문 창 worship-view.js 등)도 훑는다 — 빠뜨리면 그 창 꾸밈이 사라짐 (2026-12-19)
+for (const f of fs.readdirSync(path.join(ROOT, 'js'))) if (f.endsWith('.js')) js.add(path.join(ROOT, 'js', f));
 const results = await new PurgeCSS().purge({
   content: [...htmls, ...js],
-  css: [path.join(ROOT, 'css/style.css'), path.join(DIST, 'css/refresh.nj.css')].map((f) => ({ raw: fs.readFileSync(f, 'utf8') })),
+  css: [path.join(ROOT, 'css/style.css'), (fs.existsSync(path.join(DIST, 'css/refresh.nj.css')) ? path.join(DIST, 'css/refresh.nj.css') : path.join(A, 'public/css/refresh.nj.css'))].map((f) => ({ raw: fs.readFileSync(f, 'utf8') })),
   safelist: { standard: [/^is-/, /^has-/, /^big-text/, /^huge-text/, /^pop-open/, /^nav-open/, /^menu-open/, /^scrolled/, /^ts-/], greedy: [/pop-/, /^sg-/, /^modal/, /^auth/, /^hbul/, /^hsb/, /^hb-/, /^hp-/, /^live/, /snap/] },
   keyframes: true, fontFace: false, variables: false,
   defaultExtractor: (c) => c.match(/[A-Za-z0-9_\-:]+/g) || [],
