@@ -96,7 +96,17 @@
     }
     rpc("my_perms").then(function (p) {
       P = p || {}; UID = myUid();
-      if (!P.canClaims) { root.innerHTML = '<div class="rcp-card"><h3>준비 중입니다</h3><p class="rcp-note">영수증 올리기는 지금 시범 기간이라 담임목사님만 쓰십니다. 곧 재정부 청구와 함께 열립니다.</p></div>'; return; }
+      if (!P.canClaims) { root.innerHTML = '<div class="rcp-card"><h3>권한이 필요합니다</h3><p class="rcp-note">영수증 청구는 <b>부서 회계·위원장</b>만 쓸 수 있습니다. 맡으신 분은 담임목사님께 권한을 받으세요(교적관리 ▸ 권한 관리 ▸ 재정 청구).</p></div>'; return; }
+      // 부서 회계·위원장(2026-12-19): 영수증은 재정부 청구서(claims.html)로 — 예산 항목·받을 계좌를 적어 재정부 확인 → 담임목사 결재 → 지급
+      if (!P.isOwner) {
+        return rpc("fin_my_claim_role").catch(function () { return {}; }).then(function (me) {
+          me = me || {};
+          var who = ((me.dept || "") + " " + (me.role || "")).trim();
+          root.innerHTML = '<div class="rcp-card"><h3>' + (who ? esc(who) + "님, " : "") + "영수증 청구</h3>" +
+            '<p class="rcp-note">영수증 사진을 찍어 <b>재정부 청구서</b>로 내 주세요. 예산 항목과 받으실 계좌를 고르면 재정부 확인 → 담임목사 결재 → 지급 순서로 처리됩니다.</p>' +
+            '<a class="rcp-go" style="text-align:center;text-decoration:none" href="claims.html">📷 재정부 청구서 쓰기</a></div>';
+        });
+      }
       return takeShared().then(function (files) { render(); addFiles(files); loadRecent(); });
     }).catch(function (e) { root.innerHTML = '<div class="rcp-card"><p class="rcp-msg err">불러오지 못했습니다: ' + esc(e.message) + "</p></div>"; });
   }

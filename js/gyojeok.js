@@ -334,18 +334,26 @@ console.log('[gyojeok.js] v20261007reg');
       WPF.call('amOwner').catch(function () { return { owner: null }; }),
       WPF.call('listAccessLog', { limit: 50 }).catch(function () { return { log: null }; }),
       // 특별 승인 신청서(supabase/special_apply_20261008.sql). 아직 없으면 빈 목록
-      WPF.call('adminSpecialRequests').catch(function () { return { list: [] }; })]).then(function (res) {
+      WPF.call('adminSpecialRequests').catch(function () { return { list: [] }; }),
+      // 재정 청구 권한(부서 회계·위원장, supabase/fin_claim_roles_20261219.sql). 아직 SQL 을 안 넣었으면 null
+      WPF.call('listClaimAccess').catch(function () { return { list: null }; })]).then(function (res) {
       var spReqs = res[5].list || [];
       var scoreUids = res[2].uids || [];
       var owner = res[3].owner, accessLog = res[4].log;
       var adminLock = owner === false;   // 관리자 지정·해제는 최고 운영자만
-      (res[0].users || []).forEach(function (u) { u.canScore = scoreUids.indexOf(u.uid) >= 0; });
+      var claimReady = res[6].list !== null, claimBy = {};
+      (res[6].list || []).forEach(function (c) { claimBy[c.uid] = c; });
+      (res[0].users || []).forEach(function (u) {
+        u.canScore = scoreUids.indexOf(u.uid) >= 0;
+        u.claimRole = claimBy[u.uid] ? claimBy[u.uid].role : null; u.claimDept = claimBy[u.uid] ? claimBy[u.uid].dept : null;
+      });
       var users = (res[0].users || []).sort(function (a, b) { return (b.isAdmin - a.isAdmin) || (b.canFinance - a.canFinance) || String(a.name).localeCompare(String(b.name), 'ko'); });
       var gj = (res[1].members || []).filter(function (m) { return m['이름']; });
       // ── 2026-10-05 화면 다시 짬(목사님 요청): 휴대폰에서 체크 칸이 다닥다닥 붙어 실수로 누르기 쉬웠다 ──
       //   · 세 상자로 나눔: 최고 권한(관리자) / 영역 권한을 받은 분 / 일반 회원
       //   · 목록에는 체크 칸이 없다. '권한 바꾸기'를 눌러 그 사람만의 창을 열고, 저장할 때 한 번 더 확인한다.
-      function hasPerm(u) { return GJ_PERMS.some(function (p) { return u[p[0]]; }); }
+      function hasPerm(u) { return !!u.claimRole || GJ_PERMS.some(function (p) { return u[p[0]]; }); }
+      function claimChip(u) { return u.claimRole ? '<span class="ac-chip" style="background:#f5efe0;color:#6b5320">재정 청구 · ' + esc((u.claimDept || '') + ' ' + u.claimRole) + '</span>' : ''; }
       function permName(p) { return p[1].replace(/<br>/g, ' '); }
       var admins = users.filter(function (u) { return u.isAdmin; });
       var granted = users.filter(function (u) { return !u.isAdmin && hasPerm(u); });
@@ -498,7 +506,7 @@ console.log('[gyojeok.js] v20261007reg');
       admins.sort(function (a, b) { return (isMeOwner(b) ? 1 : 0) - (isMeOwner(a) ? 1 : 0); });   // 최고 운영자를 맨 위에
       function personRow(u, kind) {
         var chips = kind === 'admin' ? ((isMeOwner(u) ? '<span class="ac-chip" style="background:#1A3A2F;color:#fff">👑 최고 운영자</span>' : '') + '<span class="ac-chip ac-chip-all">모든 영역 열림</span>')
-          : (GJ_PERMS.filter(function (p) { return u[p[0]]; }).map(function (p) { return '<span class="ac-chip">' + esc(permName(p)) + '</span>'; }).join('') || '<span class="ac-none">받은 권한 없음</span>');
+          : ((GJ_PERMS.filter(function (p) { return u[p[0]]; }).map(function (p) { return '<span class="ac-chip">' + esc(permName(p)) + '</span>'; }).join('') + claimChip(u)) || '<span class="ac-none">받은 권한 없음</span>');
         var btn = kind === 'admin'
           ? (isMeOwner(u) ? '<span class="ac-none" style="white-space:nowrap">해제할 수 없는 자리</span>'
             : adminLock ? '' : '<button type="button" class="btn btn-line ac-unadmin" style="color:#7a3b3b">관리자 해제</button>')
@@ -637,6 +645,16 @@ console.log('[gyojeok.js] v20261007reg');
             return '<label class="ac-opt"><input type="checkbox" class="pe-ck" data-k="' + p[0] + '"' + (u[p[0]] ? ' checked' : '') + '>' +
               '<span><b>' + esc(permName(p)) + '</b><small>' + esc(p[2]) + '</small></span></label>';
           }).join('') + '</div>' +
+          // 재정 청구(2026-12-19 목사님: 부서 회계·위원장만 영수증 청구를 쓴다)
+          '<div style="margin-top:12px;border:1px solid #eadfc4;border-radius:10px;padding:10px 12px;background:#fbf8f0">' +
+          '<b style="font-size:.92rem">재정 청구</b> <small style="color:var(--ink-soft)">영수증 올리기·재정부 청구서 제출 — 부서 회계·위원장만</small>' +
+          (claimReady
+            ? '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+              '<select id="pe_crole" style="min-height:40px;padding:6px 8px;border-radius:8px;border:1px solid #ccc">' +
+              ['', '회계', '위원장'].map(function (r) { return '<option value="' + r + '"' + ((u.claimRole || '') === r ? ' selected' : '') + '>' + (r ? '부서 ' + r : '없음') + '</option>'; }).join('').replace('부서 위원장', '위원장') +
+              '</select><input id="pe_cdept" placeholder="부서 이름 (예: 교육위원회, 청년부)" value="' + esc(u.claimDept || '') + '" style="flex:1;min-width:160px;min-height:40px;padding:6px 10px;border-radius:8px;border:1px solid #ccc"></div>'
+            : '<p class="help" style="margin:6px 0 0">서버 준비(SQL) 전이라 아직 고를 수 없습니다.</p>') +
+          '</div>' +
           (adminLock ? '' : '<details style="margin-top:14px;border:1px solid #e2bcbc;border-radius:10px;padding:10px 12px;background:#fdf6f6"><summary style="cursor:pointer;color:#7a3b3b;font-weight:700;font-size:.88rem">⚠ 관리자(전권)로 지정하려면</summary>' +
             '<p style="font-size:.82rem;color:#7a3b3b;line-height:1.6;margin:8px 0">관리자는 재정·교적을 포함한 <b>모든 영역</b>을 볼 수 있습니다. 특정 일만 맡기실 때는 위 영역만 체크해 주세요.</p>' +
             '<button type="button" class="btn btn-line" id="pe_admin" style="color:#7a3b3b;border-color:#c98f8f;padding:8px 14px;font-size:.84rem">이 분을 관리자로 지정</button></details>') +
@@ -656,6 +674,16 @@ console.log('[gyojeok.js] v20261007reg');
             (c.checked ? give : take).push(permName(p));
             if (k === 'canScore') score = c.checked; else { body[k] = c.checked; any = true; }
           });
+          // 재정 청구: 역할·부서가 바뀌었으면 따로 저장(supabase/fin_claim_roles_20261219.sql)
+          var claim = null, cr = ov.querySelector('#pe_crole'), cd = ov.querySelector('#pe_cdept');
+          if (cr) {
+            var nr = cr.value || null, nd = (cd.value || '').trim() || null;
+            if (nr && !nd) { pmsg.style.color = '#c0392b'; pmsg.textContent = '어느 부서의 ' + nr + '인지 부서 이름을 적어 주세요.'; return; }
+            if (nr !== (u.claimRole || null) || (nr && nd !== (u.claimDept || null))) {
+              claim = { role: nr, dept: nr ? nd : null };
+              (nr ? give : take).push(nr ? '재정 청구(' + nd + ' ' + nr + ')' : '재정 청구');
+            }
+          }
           if (!give.length && !take.length) { pmsg.style.color = 'var(--ink-soft)'; pmsg.textContent = '바뀐 것이 없습니다.'; return; }
           if (!confirm('「' + nm + '」님의 권한을 이렇게 바꿉니다.\n\n' +
             (give.length ? '주는 권한: ' + give.join(', ') + '\n' : '') +
@@ -664,6 +692,7 @@ console.log('[gyojeok.js] v20261007reg');
           // 악보 권한은 따로 저장한다(supabase/score_access.sql)
           (any ? WPF.call('setAccess', body) : Promise.resolve())
             .then(function () { return score === null ? null : WPF.call('setScoreAccess', { targetUid: u.uid, on: score }); })
+            .then(function () { return claim === null ? null : WPF.call('setClaimAccess', { targetUid: u.uid, role: claim.role, dept: claim.dept }); })
             .then(function () { close(); reload(true, '✓ 「' + nm + '」님 권한 저장됨' + (give.length ? ' · 줌: ' + give.join(', ') : '') + (take.length ? ' · 거둠: ' + take.join(', ') : '')); })
             .catch(function (e) { saveBtn.disabled = false; pmsg.style.color = '#c0392b'; pmsg.textContent = '오류: ' + e.message; });
         };

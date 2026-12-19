@@ -319,6 +319,13 @@ window.WPF = (function () {
           return r;
         });
       }
+      case 'listClaimAccess':   // 재정 청구 권한(부서 회계·위원장) 받은 사람 [{uid, role, dept}] (supabase/fin_claim_roles_20261219.sql)
+        return rpc('list_claim_access').then(function (arr) { return { ok: true, list: arr || [] }; });
+      case 'setClaimAccess':
+        return rpc('set_claim_access', { p_uid: params.targetUid, p_role: params.role || null, p_dept: params.dept || null }).then(function (r) {
+          if (r && r.ok === false) throw new Error(r.error || '저장하지 못했습니다.');
+          return r;
+        });
       case 'listScoreAccess':   // 악보 권한을 받은 사람 uid 목록(관리자만)
         return rpc('list_score_access').then(function (arr) { return { ok: true, uids: arr || [] }; });
       case 'setScoreAccess':
