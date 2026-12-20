@@ -29,6 +29,7 @@
     ".ye-note-b span{flex:0 0 70px;white-space:nowrap;color:#1f5a32;font-weight:700}" +
     ".ye-foot{display:flex;justify-content:space-between;align-items:center;padding:14px 18px 16px;font-size:.84rem}" +
     ".ye-foot label{color:#e8e0c6;cursor:pointer;display:flex;align-items:center;gap:6px}" +
+    "@media (min-width:1025px){.ye-ov{inset:auto;right:24px;bottom:24px;top:auto;left:auto;padding:0;background:none;display:block;overflow:visible}.ye-card{width:340px;max-height:calc(100vh - 110px)}.ye-top{height:270px}}" +
     ".ye-foot button{border:0;border-radius:20px;padding:9px 20px;background:#d6ba78;color:#1a2f1e;font-weight:700;cursor:pointer}";
 
   function row(d, w, t, s) {

@@ -75,7 +75,7 @@
   // 아래 페이지들은 컴퓨터(마우스)에서 휠을 굴리면 한 화면씩 넘어간다(css: html.snap-page).
   // 휴대폰·태블릿에서는 css 쪽 조건(화면 폭·마우스 여부)에 걸려 평소처럼 자유롭게 내려간다.
   // 첫 화면·교회 안내(새 판, 2026-12-16)는 구역 높이가 제각각이라 한 화면씩 넘기면 빈 곳이 크게 생겨 뺌 (2026-12-19 목사님 「홈페이지가 꼬였다」)
-  const SNAP_PAGES = ["word.html", "story.html", "world.html", "office.html"];
+  const SNAP_PAGES = ["index.html", "welcome.html", "word.html", "story.html", "world.html", "office.html"];   // 12/20 목사님 「다 살려놔」로 첫 화면·교회 안내 다시 넣음
   if (SNAP_PAGES.indexOf(path) !== -1) {
     const root = document.documentElement;
     root.classList.add("snap-page");
