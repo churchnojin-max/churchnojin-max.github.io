@@ -381,6 +381,33 @@ def check_new_messages(state):
         log("메시지 알림 오류(로그인 알림은 계속): " + type(e).__name__ + " " + str(e)[:120])
 
 
+def check_new_signups(state):
+    """새 가입을 5분 안에 바로 알린다(2026-12-19 목사님: "매일 알람이 떠야 내가 확인을 하지").
+    이름·가입 방법·시각만 보낸다. 승인은 홈페이지에서."""
+    try:
+        now = datetime.now(KST)
+        last = state.get("signup_at")
+        if not last:                      # 처음 한 번은 기준 시각만 잡는다(지난 가입을 다시 알리지 않게)
+            state["signup_at"] = now.isoformat()
+            return
+        since = datetime.fromisoformat(last)
+        page = api("GET", "/auth/v1/admin/users?per_page=1000")
+        users = page.get("users", []) if isinstance(page, dict) else page
+        new = sorted([u for u in users if u.get("created_at") and kst(u["created_at"]) > since], key=lambda u: u["created_at"])
+        if not new:
+            return
+        names = people()[0]
+        lines = ["· " + (names.get(u["id"]) or "(이름 아직 없음)") + " — " +
+                 ((u.get("app_metadata") or {}).get("provider") or "") + " (" + when(u["created_at"]) + ")" for u in new]
+        text = ("🙋 홈페이지 새 가입 " + str(len(new)) + "명\n" + "\n".join(lines) +
+                "\n\n승인을 기다리고 있습니다. 홈페이지에 로그인하시면 승인 창이 뜹니다.")
+        if telegram(text) and not PREVIEW:
+            state["signup_at"] = max(kst(u["created_at"]) for u in new).isoformat()
+        log("새 가입 알림 " + str(len(new)) + "명")
+    except Exception as e:
+        log("가입 알림 오류(로그인 알림은 계속): " + type(e).__name__ + " " + str(e)[:120])
+
+
 def summary_text(since):
     s_iso = since.astimezone(timezone.utc).isoformat()
     q = urllib.parse.quote(s_iso, safe="")
@@ -523,6 +550,7 @@ def main():
         ensure_geo(state)
         check_new_logins(state)
         check_new_messages(state)
+        check_new_signups(state)
         check_special_requests(state)
         check_doc_requests(state)
         maybe_summary(state, force="--summary-now" in sys.argv)
