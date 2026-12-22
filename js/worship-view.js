@@ -49,7 +49,7 @@
   var bookCache = {};
   function loadBook(no) {
     if (!bookCache[no]) {
-      bookCache[no] = fetch("data/gyr/" + (no < 10 ? "0" : "") + no + ".json?v=20261222")
+      bookCache[no] = fetch("data/gyr/" + (no < 10 ? "0" : "") + no + ".json?v=20261222b")
         .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
         .catch(function (e) { delete bookCache[no]; throw e; });
     }
