@@ -355,6 +355,26 @@ def check_doc_requests(state):
         log("서류 신청 알림 오류(로그인 알림은 계속): " + type(e).__name__ + " " + str(e)[:120])
 
 
+def check_catechism(state):
+    """소요리문답 교육 신청(다른 교회 교인)이 새로 들어오면 목사님께 건수만 알린다(2026-12-23). 신상은 보내지 않는다."""
+    try:
+        try:
+            rows = api("GET", "/rest/v1/catechism_apply?select=id&notified=eq.false&order=id&limit=50")
+        except urllib.error.HTTPError:
+            return                                   # 표가 아직 없으면 조용히 넘어감
+        if not rows:
+            return
+        text = ("📖 소요리문답 교육 신청 " + str(len(rows)) + "건이 새로 들어왔습니다.\n"
+                "홈페이지에 로그인하신 뒤 신청 화면 아래쪽 '신청 명단'에서 보실 수 있습니다.")
+        buttons = {"inline_keyboard": [[{"text": "🔍 신청 명단 열기", "url": "https://nojin.kr/catechism.html#ctOwner"}]]}
+        if telegram(text, buttons) and not PREVIEW:
+            ids = ",".join(str(r["id"]) for r in rows)
+            api("PATCH", "/rest/v1/catechism_apply?id=in.(" + ids + ")", {"notified": True}, "return=minimal")
+        log("소요리문답 신청 알림 " + str(len(rows)) + "건")
+    except Exception as e:
+        log("소요리문답 신청 알림 오류(로그인 알림은 계속): " + type(e).__name__ + " " + str(e)[:120])
+
+
 def check_new_messages(state):
     """홈페이지 '교회에 메시지 보내기'로 들어온 새 글을 목사님께 알린다(2026-10-07).
     텔레그램에는 보낸 분·종류·시각만 보내고 본문은 보내지 않는다 — 본문은 홈페이지 대시보드에서 본다.
@@ -553,6 +573,7 @@ def main():
         check_new_signups(state)
         check_special_requests(state)
         check_doc_requests(state)
+        check_catechism(state)
         maybe_summary(state, force="--summary-now" in sys.argv)
         maybe_card(state)
         cleanup(state)

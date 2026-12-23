@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>소요리문답 교육 신청 | ○○교회</title>
+  <meta name="description" content="노진교회 소요리문답 교육 — 총 2년 과정, 주일 오후 2시. 다른 교회에 다니시는 분은 신청해 주세요." />
+  <link rel="manifest" href="manifest.json?v=20260730lib13" />
+  <meta name="theme-color" content="#1A3A2F" />
+  <link rel="icon" href="images/favicon-32.png?v=20260926icon2" />
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png?v=20260926icon2" />
+  <meta name="apple-mobile-web-app-title" content="○○교회" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+KR:wght@400;600;700&family=Cormorant+Garamond:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=20261121pair" />
+  <link rel="stylesheet" href="css/refresh.css?v=20261209lx16" />
+  <style>
+    .ct-wrap{max-width:560px}.ct-wrap p{line-height:1.7}
+    .ct-info{display:grid;grid-template-columns:5em 1fr;gap:8px 0;margin:0 0 24px;padding:18px 0;border-top:2px solid #C9682F;border-bottom:1px solid #E2B797}
+    .ct-info dt{color:#B4561F;font-weight:700}.ct-info dd{margin:0}
+    #ctForm label{display:block;margin:18px 0 6px;font-weight:600}
+    #ctForm input[type=text],#ctForm input[type=tel],#ctForm select{width:100%;height:52px;padding:0 14px;border:1.5px solid #b9a591;border-radius:10px;background:#fff;color:inherit;font:inherit}
+    #ctForm .ct-hp{position:absolute;left:-9999px;width:1px!important}
+    #ctForm .ct-agree{display:flex;gap:10px;align-items:flex-start;margin:22px 0 8px;font-weight:400;font-size:.92em;line-height:1.6}
+    .ct-agree input{width:22px;height:22px;flex:none;margin-top:2px}.ct-agree a{text-decoration:underline}
+    #ctMsg{min-height:1.7em;margin:0 0 6px;color:#B3261E;font-weight:600}
+    #ctForm button,#ctOwner>button{width:100%;height:56px;border:0;border-radius:28px;background:#1A3A2F;color:#FFFDF9;font:inherit;font-weight:700;cursor:pointer}
+    #ctForm button:disabled{opacity:.6}
+    .ct-done{margin-top:24px;padding:28px 20px;border-radius:14px;background:#FBF1E6;text-align:center}.ct-done h2{margin:0 0 8px;color:#B4561F}.ct-done p{margin:0}
+    #ctOwner{margin-top:48px;padding-top:24px;border-top:2px solid #1A3A2F}#ctOwner ul{list-style:none;margin:16px 0 0;padding:0}
+    #ctOwner li{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding:12px 0;border-bottom:1px solid #ddd3c6}#ctOwner li a{text-decoration:underline}
+    #ctOwner li button{margin-left:auto;padding:8px 14px;border:1px solid #b9a591;border-radius:18px;background:none;color:inherit;font:inherit;font-size:.88em;cursor:pointer}
+  </style>
+</head>
+<body>
+
+  <section class="page-hero">
+    <p class="ph-eyebrow">CATECHISM</p>
+    <h1>소요리문답 교육 신청</h1>
+    <p>총 2년 과정으로 함께 배웁니다.</p>
+  </section>
+
+  <section class="block">
+    <div class="container ct-wrap">
+      <dl class="ct-info">
+        <dt>과정</dt><dd>총 2년 과정</dd>
+        <dt>기간</dt><dd>2027년 1월 3일부터 2028년 12월 마지막 주까지</dd>
+        <dt>때와 곳</dt><dd>주일 오후 2시, 노진교회당</dd>
+      </dl>
+      <p>노진교회 교인은 신청하지 않고 오시면 됩니다. 다른 교회에 다니시는 분은 아래에 적어 주세요.</p>
+      <p><strong>다른 교회 교인은 교재값을 내셔야 합니다. 인원이 차면 마감됩니다.</strong></p>
+      <form id="ctForm" novalidate>
+        <label for="ctName">이름</label><input id="ctName" name="name" type="text" maxlength="40" autocomplete="name" />
+        <label for="ctPhone">휴대폰 번호</label><input id="ctPhone" name="phone" type="tel" maxlength="20" autocomplete="tel" placeholder="010-0000-0000" />
+        <label for="ctChurch">다니시는 교회</label><input id="ctChurch" name="church" type="text" maxlength="60" />
+        <label for="ctOffice">직분</label><select id="ctOffice" name="office"><option value="">골라 주세요</option><option>성도</option><option>집사</option><option>안수집사</option><option>권사</option><option>장로</option><option>전도사</option><option>강도사</option><option>목사</option><option>기타</option></select>
+        <input class="ct-hp" name="homepage" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <label class="ct-agree"><input name="agree" type="checkbox" /><span>교육 안내 연락을 위해 이름, 휴대폰 번호, 다니시는 교회, 직분을 받는 것에 동의합니다. 담임목사만 보며, 교육이 끝나면 지웁니다. 동의하지 않으시면 신청하실 수 없습니다. <a href="privacy.html">개인정보처리방침</a></span></label>
+        <p id="ctMsg" role="alert"></p>
+        <button type="submit">신청하기</button>
+      </form>
+      <div id="ctOwner" hidden></div>
+    </div>
+  </section>
+
+  <script src="js/church.js?v=20260926denom"></script>
+
+  <script src="js/brand.js?v=1"></script>
+
+  <script src="js/config.js?v=20261120lib"></script>
+  <script src="js/bulletins.js?v=20261005member"></script>
+  <script src="js/layout.js?v=20261223fin"></script>
+  <script src="js/counsel.js?v=20261010guest"></script>
+  <script src="js/main.js?v=20261126word"></script>
+  <script src="js/catechism.js?v=20261223"></script>
+</body>
+</html>
