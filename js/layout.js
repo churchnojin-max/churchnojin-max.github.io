@@ -59,6 +59,8 @@
       // tool.html 이 nojin-tool: 링크로 이 PC 의 목회도구를 연다(목회도구\홈페이지에서_열기_등록.ps1 로 PC 마다 한 번 등록)
       { href: "tool.html", label: "목회도구", perm: "canWorship" },
       { href: "home-settings.html", label: "홈페이지 설정", perm: "canHomepage" },
+      // 온라인 재정부(2026-12-22): 재정부 엑셀·워드·사진 올리기→장부→통계. 담임목사와, 목사님이 권한을 준 재정부장·부원만(fin_role)
+      { href: "treasury.html", label: "온라인 재정부", perm: "!finRole" },
       // 재정부 청구·결재(2026-12-01): 영수증 청구→재정부 확인→담임목사 결재→지급, 헌금 계수. 앞의 "!" = 관리자라도 이 권한이 있어야만 보임
       // (지금은 목사님만 — supabase/fin_claims_20261201.sql 의 fin_can_claim()·fin_is_staff())
       { href: "claims.html", label: "재정부 청구·결재", perm: "!canClaims|finStaff" },
