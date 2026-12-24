@@ -1,6 +1,6 @@
 /* 성탄 인사 팝업 (2026-12-24 목사님: "25일이 지나 26일이 되면 자동으로 내리게") — 첫 화면, 세로 4:5 그림.
    한국 시각 2026-12-26 00:00 부터는 저절로 뜨지 않고, 그때 열려 있던 것도 닫힌다(보는 기기의 시간대와 상관없음).
-   기존 연말 일정·소요리문답 팝업은 그대로 둔다(12/24 목사님). 컴퓨터는 셋이 나란히, 휴대폰은 성탄 인사를 닫으면 이어서. 한 번 접속할 때 한 번만 뜬다.
+   기존 연말 일정·소요리문답 팝업은 그대로 둔다(12/24 목사님). 컴퓨터는 왼쪽에 크게, 휴대폰은 성탄 인사를 닫으면 이어서. 한 번 접속할 때 한 번만 뜬다.
    ★ index.html 에서 두 팝업보다 먼저 있어야 한다. */
 (function () {
   var END = Date.UTC(2026, 11, 25, 15, 0, 0), KEY = "nojin_xmas2026", today = new Date().toLocaleDateString("ko-KR");
@@ -14,8 +14,8 @@
     ".xm-foot{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:#0d2a45;color:#fdf3dc;font-size:14px}" +
     ".xm-foot label{display:flex;gap:7px;align-items:center;min-height:36px;cursor:pointer}" +
     ".xm-foot button{border:0;border-radius:18px;padding:8px 18px;background:#f3d9a0;color:#0d2a45;font:inherit;font-weight:700;cursor:pointer}" +
-    "@media (min-width:1025px){.xm-ov{inset:auto 24px 24px auto;padding:0;background:none;display:block}.xm-card{width:min(360px,calc((100vh - 170px)*.8))}}" +
-    "@media (min-width:1200px){.xm-ov.xm-l1{right:388px}.xm-ov.xm-l2{right:762px}}";
+    // 컴퓨터: 화면 왼쪽 절반쯤을 채운다(12/24 목사님: "너무 작아서 잘 안 보여, 반 정도는 가릴 정도로"). 다른 팝업은 오른쪽에 그대로
+    "@media (min-width:1025px){.xm-ov{inset:auto auto 14px 14px;padding:0;background:none;display:block;z-index:10041}.xm-card{width:min(50vw,calc((100vh - 82px)*.8))}.xm-foot{font-size:16px}.xm-x{width:46px;height:46px;font-size:28px}}";
   function show() {
     if (Date.now() >= END) { window.NJ_XMAS_OPEN = false; return; }
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
@@ -28,9 +28,6 @@
       ov.remove(); window.NJ_XMAS_OPEN = false;
     });
     document.body.appendChild(ov);
-    // 컴퓨터: 다른 팝업이 떠 있는 만큼 왼쪽으로 비켜선다(소요리문답은 늘 연말 일정 왼쪽)
-    function place() { var y = document.querySelector(".ye-ov"), c = document.querySelector(".ct-ov"); ov.className = "xm-ov" + (c && c.classList.contains("ct-side") ? " xm-l2" : c || y ? " xm-l1" : ""); }
-    place(); var pt = setInterval(function () { if (!ov.isConnected) return clearInterval(pt); place(); }, 250);
     try { sessionStorage.setItem(KEY, "1"); } catch (_) {}
     var t = setInterval(function () { if (Date.now() >= END) { ov.remove(); window.NJ_XMAS_OPEN = false; clearInterval(t); } }, 20000);
   }
