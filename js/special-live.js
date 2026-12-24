@@ -1,0 +1,48 @@
+/* 첫 화면 '실시간 예배' 칸 — 주일이 아닌 날(성탄절·송구영신예배)에만 (2026-12-24 목사님: "그날만 뜨고 지나면 사라지도록")
+   날짜·시각은 js/live-status.js 의 SPECIAL 한 곳에. 방송 여부는 LiveStatus(사무실 PC 가 2분마다 유튜브 확인)가 알려 준다.
+   누르면 그 자리에서 큰 창으로 예배 영상이 열린다. */
+(function () {
+  "use strict";
+  var LS = window.LiveStatus, host = document.querySelector(".hero-headline");
+  if (!LS || !LS.special || !host) return;
+  var CH = "UCYlesUmTrHecsHYmQNFYY1A", MIN = 60000, card = null, st = { live: false }, wasLive = false, key = "";
+  var css = ".sl-card{display:flex;align-items:center;gap:14px;width:min(520px,100%);margin:0 auto 14px;padding:12px 12px 12px 20px;border-radius:16px;background:#FFFDF8;color:#1A3A2F;box-shadow:0 10px 30px rgba(0,0,0,.35);text-align:left;box-sizing:border-box;font-family:'Noto Sans KR',sans-serif}" +
+    ".sl-tx{flex:1;min-width:0;line-height:1.4;word-break:keep-all}.sl-tx b{display:block;font-size:1.12rem;font-weight:800}.sl-tx span{font-size:.92rem;color:#4a5a52}" +
+    ".sl-go{flex:none;min-height:48px;padding:0 20px;border:0;border-radius:24px;background:#1A3A2F;color:#FFFDF8;font:inherit;font-weight:700;cursor:pointer}" +
+    ".sl-card.on .sl-go{background:#B3261E}.sl-card.on .sl-tx span{color:#B3261E;font-weight:700}" +
+    ".sl-dot{display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%;background:#e02b20;animation:slB 1.5s infinite}@keyframes slB{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.sl-dot{animation:none}}" +
+    "@media (max-width:760px){.sl-card{padding:10px 10px 10px 16px;gap:10px;margin-bottom:10px}.sl-tx b{font-size:1rem}.sl-tx span{font-size:.84rem}.sl-go{padding:0 15px;font-size:.92rem}.sl-card~.nj-hero-info{display:none}}@media (min-width:761px) and (max-height:760px){.sl-card{margin-top:16px;margin-bottom:8px}}" +
+    ".sl-ov{position:fixed;inset:0;z-index:10060;background:rgba(5,10,8,.9);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:14px;font-family:'Noto Sans KR',sans-serif}" +
+    ".sl-fr{width:min(1100px,100%,calc((100vh - 130px)*16/9));aspect-ratio:16/9;background:#000}.sl-fr iframe{display:block;width:100%;height:100%;border:0}" +
+    ".sl-ft{display:flex;gap:10px}.sl-ft a,.sl-ft button{display:flex;align-items:center;min-height:46px;padding:0 20px;border-radius:23px;border:1px solid rgba(255,255,255,.6);background:none;color:#fff;font:inherit;text-decoration:none;cursor:pointer}.sl-ft button{background:#fff;color:#1A3A2F;font-weight:700}";
+  function open() {
+    var s = LS.special(); if (!s) return;
+    var src = st.id ? "https://www.youtube.com/embed/" + encodeURIComponent(st.id) + "?autoplay=1&rel=0&playsinline=1" : "https://www.youtube.com/embed/live_stream?channel=" + CH + "&autoplay=1&playsinline=1";
+    var yt = st.id ? "https://www.youtube.com/watch?v=" + encodeURIComponent(st.id) : "https://www.youtube.com/channel/" + CH + "/live";
+    var ov = document.createElement("div"), back = document.activeElement; ov.className = "sl-ov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", s.name + " 실시간");
+    ov.innerHTML = '<div class="sl-fr"><iframe src="' + src + '" title="' + s.name + ' 실시간 영상" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div><div class="sl-ft"><a href="' + yt + '" target="_blank" rel="noopener">유튜브에서 열기</a><button type="button">닫기</button></div>';
+    function close() { ov.remove(); document.removeEventListener("keydown", esc); if (back && back.focus) back.focus(); }
+    function esc(e) { if (e.key === "Escape") close(); }
+    ov.querySelector("button").onclick = close; document.addEventListener("keydown", esc);
+    document.body.appendChild(ov); ov.querySelector("button").focus();
+  }
+  function paint() {
+    var s = LS.special(), n = Date.now();
+    if (!s) { if (card) { card.remove(); card = null; key = ""; } return; }
+    var mode = st.live ? "live" : (wasLive && n > s.start + 30 * MIN) || n >= s.end ? "end" : n >= s.start - 30 * MIN ? "soon" : "wait";
+    if (key === s.name + mode) return;
+    key = s.name + mode;
+    if (!card) {
+      if (!document.getElementById("slCss")) { var c = document.createElement("style"); c.id = "slCss"; c.textContent = css; document.head.appendChild(c); }
+      card = document.createElement("section"); card.className = "sl-card"; card.setAttribute("aria-label", "실시간 예배"); host.insertBefore(card, host.firstChild);
+      card.addEventListener("click", function (e) { if (e.target.closest("button.sl-go")) open(); });
+    }
+    card.className = "sl-card" + (mode === "live" ? " on" : "");
+    var tx = { live: '<i class="sl-dot"></i>지금 실시간 방송 중', soon: "곧 " + s.when + "에 시작합니다", wait: "오늘 " + s.when + ", 여기서 함께 드립니다", end: "예배를 마쳤습니다" }[mode];
+    card.innerHTML = '<div class="sl-tx"><b>' + s.name + "</b><span>" + tx + "</span></div>" +
+      (mode === "live" ? '<button type="button" class="sl-go">실시간 예배</button>' : mode === "soon" ? '<button type="button" class="sl-go">미리 들어가기</button>' :
+        mode === "end" ? '<a class="sl-go" style="display:flex;align-items:center;text-decoration:none" href="https://www.youtube.com/channel/' + CH + '/streams" target="_blank" rel="noopener">다시 보기</a>' : "");
+  }
+  function tick() { paint(); if (LS.special()) LS.get().then(function (x) { st = x; if (x.live) wasLive = true; paint(); }); }
+  tick(); setInterval(tick, 30000);
+})();

@@ -10,7 +10,7 @@
     p.then((s) => {
       btn.classList.toggle("is-live", !!s.live);
       btn.hidden = !s.live;   // 방송 중일 때만 보인다(2026-10-10 목사님)
-      btn.setAttribute("title", s.live ? "지금 주일 예배를 실시간으로 방송하고 있습니다" : "주일 오전 10시 30분 무렵부터 실시간 예배가 방송됩니다");
+      btn.setAttribute("title", s.live ? "지금 예배를 실시간으로 방송하고 있습니다" : "주일 오전 10시 30분 무렵부터 실시간 예배가 방송됩니다");
       btn.setAttribute("href", s.live && s.id ? "https://www.youtube.com/watch?v=" + s.id : DEFAULT_HREF);
     });
   }

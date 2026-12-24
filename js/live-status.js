@@ -13,8 +13,26 @@
     fmt.formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });
     return { sun: p.weekday === "Sun", mins: (parseInt(p.hour, 10) % 24) * 60 + parseInt(p.minute, 10) };
   }
-  function byTime() { const t = kst(); return t.sun && t.mins >= 630 && t.mins < 960; }          // 10:30 ~ 16:00
-  function inWatchWindow() { const t = kst(); return t.sun && t.mins >= 600 && t.mins < 990; }   // 10:00 ~ 16:30
+  // 주일이 아닌 날의 방송(2026-12-24 목사님: 성탄절·송구영신예배). 한 줄씩 더하면 첫 화면 칸(js/special-live.js)과 방송 확인이 함께 켜진다.
+  //   show = 첫 화면에 칸이 보이는 때, start = 예배 시작, end = 끝났다고 보는 때(PC 소식이 없을 때만). 모두 한국 시각.
+  //   ★ 사무실 PC 가 유튜브를 보는 시간은 tools/register_live_watch_special.ps1 에 따로 있다.
+  const T = (s) => Date.parse(s + ":00+09:00");
+  const SPECIAL = [
+    { name: "성탄절 감사예배", when: "오전 11시", show: [T("2026-12-25T00:00"), T("2026-12-26T00:00")], start: T("2026-12-25T11:00"), end: T("2026-12-25T13:00") },
+    { name: "송구영신 예배", when: "밤 11시", show: [T("2026-12-31T00:00"), T("2027-01-01T02:00")], start: T("2026-12-31T23:00"), end: T("2027-01-01T00:40") },
+  ];
+  const MIN = 60000;
+  function special() { const n = Date.now(); return SPECIAL.find((s) => n >= s.show[0] && n < s.show[1]) || null; }
+  function byTime() {
+    const s = special(), n = Date.now();
+    if (s) return n >= s.start - 20 * MIN && n < s.end;
+    return bySunday();
+  }
+  function bySunday() { const t = kst(); return t.sun && t.mins >= 630 && t.mins < 960; }          // 10:30 ~ 16:00
+  function inWatchWindow() {
+    const s = special(), n = Date.now();
+    if (s && n >= s.start - 45 * MIN && n < s.end + 90 * MIN) return true;
+    const t = kst(); return t.sun && t.mins >= 600 && t.mins < 990; }   // 10:00 ~ 16:30
   let last = null, lastAt = 0, pending = null;
   function get() {
     if (!inWatchWindow()) return Promise.resolve({ live: false, id: null, title: null, source: "time" });
@@ -38,5 +56,5 @@
       });
     return pending;
   }
-  window.LiveStatus = { get, byTime, inWatchWindow };
+  window.LiveStatus = { get, byTime, inWatchWindow, special };
 })();

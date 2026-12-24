@@ -46,7 +46,7 @@
       const liveSrc = st.id ? `https://www.youtube.com/embed/${st.id}?autoplay=1&rel=0` : `https://www.youtube.com/embed/live_stream?channel=${CHANNEL}&autoplay=1`;
       label = `<span class="pv-label is-live"><i></i>지금 실시간 예배 중</span>`;
       screen = `<button type="button" class="pv-screen pv-screen-live" data-src="${esc(liveSrc)}" aria-label="실시간 예배 보기">
-        <span class="pv-live-txt">주일 예배<br />실시간 방송</span><span class="pv-play" aria-hidden="true"></span></button>`;
+        <span class="pv-live-txt">${esc((window.LiveStatus && LiveStatus.special && LiveStatus.special() || { name: "주일 예배" }).name)}<br />실시간 방송</span><span class="pv-play" aria-hidden="true"></span></button>`;
       info = main ? `<p class="pv-sub">지난 설교: <button type="button" class="pv-link" data-id="${main.id}">${esc(main.title)} ▶</button></p>` : "";
     } else if (main) {
       label = `<span class="pv-label">${esc(videoLabel(main))}</span>`;
