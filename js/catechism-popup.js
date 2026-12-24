@@ -1,6 +1,7 @@
 /* 소요리문답 교육 팝업 (2026-12-23 목사님) — 첫 화면, 가로 3 : 세로 4. 그림은 images/popup/catechism-2027.svg
    (만드는 도구: D:\클코저장소\소요리문답_팝업\팝업만들기.py). 컴퓨터는 연말 일정 팝업 옆에, 휴대폰은 그 팝업을 닫은 뒤에 뜬다. */
 (function () {
+  if (window.NJ_XMAS_FIRST) return;   // 성탄 인사가 뜨는 화면에서는 쉰다(12/24~25)
   var KEY = "nojin_catechism_hide", today = new Date().toLocaleDateString("ko-KR"), wide = window.matchMedia("(min-width:1025px)");
   function hid(k) { try { return localStorage.getItem(k) === today; } catch (_) { return false; } }
   if (hid(KEY)) return;

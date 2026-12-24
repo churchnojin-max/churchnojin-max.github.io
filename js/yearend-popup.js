@@ -1,6 +1,7 @@
 /* 연말·새해 사역 일정 팝업 (2026-12-19 목사님 승인) — 첫 화면에서만. 끝나는 날 없음 — 특별새벽기도회 때 목사님이 다른 팝업으로 바꾸심(12/19).
    배경: 성탄·새해 현수막 최종 시안 I8. 일정은 12/20 주보 광고. '오늘 하루 보지 않기'는 이 기기에만. */
 (function () {
+  if (window.NJ_XMAS_FIRST) return;   // 성탄 인사가 뜨는 화면에서는 쉰다(12/24~25)
   var KEY = "nojin_yearend_hide";
   var today = new Date().toLocaleDateString("ko-KR");
   try { if (localStorage.getItem(KEY) === today) return; } catch (_) {}
