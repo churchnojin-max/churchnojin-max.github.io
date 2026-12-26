@@ -19,9 +19,9 @@
     "@keyframes yeFall{from{transform:translateY(-20px)}to{transform:translateY(1000px)}}" +
     ".ye-body h2{margin:0 0 4px;font-family:'Gowun Batang',serif;font-size:1.32rem;color:#9e1b1b;text-align:center}" +
     ".ye-sub{text-align:center;font-size:.8rem;color:#6b6450;margin-bottom:14px}" +
-    ".ye-row{display:flex;gap:12px;padding:9px 0;border-top:1px solid rgba(160,120,50,.25)}" +
+    ".ye-row{display:flex;gap:10px;padding:9px 0;border-top:1px solid rgba(160,120,50,.25)}" +
     ".ye-row:first-of-type{border-top:0}" +
-    ".ye-d{flex:0 0 132px;white-space:nowrap;font-family:'Gowun Batang',serif;font-weight:700;color:#1f5a32;font-size:.95rem;line-height:1.35}" +
+    ".ye-d{flex:0 0 116px;white-space:nowrap;font-family:'Gowun Batang',serif;font-weight:700;color:#1f5a32;font-size:.88rem;line-height:1.6}" +
     ".ye-d small{display:block;white-space:normal;font-family:'Noto Sans KR',sans-serif;font-weight:400;color:#6b6450;font-size:.72rem;white-space:nowrap}" +
     ".ye-t{font-size:.93rem;line-height:1.45}.ye-t small{display:block;color:#6b6450;font-size:.78rem}" +
     ".ye-note{margin-top:14px;border-radius:10px;background:#fff;border:1px solid #e3c98c;overflow:hidden}" +
@@ -34,8 +34,8 @@
     "@media (min-width:1025px){.ye-ov{inset:auto;right:24px;bottom:24px;top:auto;left:auto;padding:0;background:none;display:block;overflow:visible}.ye-card{width:340px;max-height:calc(100vh - 110px)}.ye-top{height:270px}}" +
     ".ye-foot button{border:0;border-radius:20px;padding:9px 20px;background:#d6ba78;color:#1a2f1e;font-weight:700;cursor:pointer}";
 
-  function row(d, w, t, s) {
-    return '<div class="ye-row"><div class="ye-d">' + d + '<small>' + w + '</small></div><div class="ye-t">' + t + (s ? '<small>' + s + '</small>' : '') + '</div></div>';
+  function row(d, t, s) {
+    return '<div class="ye-row"><div class="ye-d">' + d + '</div><div class="ye-t">' + t + (s ? '<small>' + s + '</small>' : '') + '</div></div>';
   }
   var snow = [[8,10,14,2],[22,14,18,9],[40,9,12,5],[63,12,16,1],[78,10,13,7],[90,15,20,12],[52,8,11,3]].map(function (a) {
     return '<span class="ye-snow" style="left:' + a[0] + '%;font-size:' + a[1] + 'px;animation-duration:' + a[2] + 's;animation-delay:-' + a[3] + 's">❄</span>';
@@ -49,15 +49,14 @@
     ov.innerHTML = '<div class="ye-card" role="dialog" aria-label="연말·새해 사역 일정">' + snow +
       '<button class="ye-x" aria-label="닫기">×</button><div class="ye-top"></div>' +
       '<div class="ye-body"><div class="ye-holly">🎄</div><h2>✦ 연말·새해 사역 일정 ✦</h2><div class="ye-sub">대한예수교장로회 노진교회</div>' +
-      row("12월 25일", "금 · 오전 11시", "성탄절 감사예배", "성탄 축하 발표회") +
-      row("12월 31일", "목 · 오후 11시", "송구영신 예배", "기도카드를 가지고 오세요") +
-      row("1월 3일", "주일", "제직회") +
-      row("1월 4일~8일", "월~금 · 오전 5시 30분", "여전도회 특별새벽기도회") +
-      row("1월 10일", "주일 · 오전예배 후", "예산공동의회") +
-      row("1월 11일~15일", "월~금 · 저녁 8시", "새해 말씀사경회") +
+      row("12/31(목)", "송구영신 예배", "오후 11시 · 기도카드 지참") +
+      row("1/3(주일)", "제직회") +
+      row("1/4(월)~8(금)", "여전도회 특별새벽기도회", "오전 5시 30분") +
+      row("1/10(주일)", "예산공동의회", "오전예배 후") +
+      row("1/11(월)~15(금)", "새해 말씀사경회", "저녁 8시") +
       '<div class="ye-note"><div class="ye-note-h">🎁 연말정산용 기부금영수증</div><div class="ye-note-b">' +
-      '<p><span>올해</span>재정부로 신청해 주시기 바랍니다.</p>' +
-      '<p><span>2027년~</span>홈페이지에서 직접 신청하실 수 있습니다.</p></div></div>' +
+      '<p><span>올해</span>재정부로 신청</p>' +
+      '<p><span>2027년~</span>홈페이지에서 직접 신청</p></div></div>' +
       '</div><div class="ye-foot"><label><input type="checkbox" class="ye-today"> 오늘 하루 보지 않기</label><button type="button" class="ye-close">닫기</button></div></div>';
     function close() {
       try { if (ov.querySelector(".ye-today").checked) localStorage.setItem(KEY, today); } catch (_) {}

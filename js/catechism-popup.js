@@ -20,7 +20,7 @@
     var ov = document.createElement("div");
     ov.className = "ct-ov" + (document.querySelector(".ye-ov") ? " ct-side" : "");
     ov.innerHTML = '<div class="ct-card" role="dialog" aria-label="소요리문답 교육 안내"><button type="button" class="ct-x" aria-label="닫기">×</button>' +
-      '<div class="ct-pic"><img src="images/popup/catechism-2027.svg?v=1" alt="소요리문답 교육. 총 2년 과정. 2027년 1월 3일부터 2028년 12월 마지막 주까지, 주일 오후 2시 노진교회당. 다른 교회에 다니시는 분은 먼저 신청해 주세요. 교재값은 따로 내셔야 합니다. 인원이 차면 마감됩니다.">' +
+      '<div class="ct-pic"><img src="images/popup/catechism-2027.svg?v=2" alt="소요리문답 교육. 과정 총 2년. 기간 2027년 1월 3일부터 2028년 12월 말까지. 시간 주일 오후 2시. 장소 노진교회당. 우리 교인은 신청 없이 오시면 됩니다. 다른 교회 교인은 먼저 신청, 교재값은 따로입니다. 인원이 차면 마감됩니다.">' +
       '<a class="ct-go" href="catechism.html" aria-label="신청하기"></a></div>' +
       '<div class="ct-foot"><label><input type="checkbox"> 오늘 하루 보지 않기</label><button type="button" class="ct-close">닫기</button></div></div>';
     ov.addEventListener("click", function (e) {
