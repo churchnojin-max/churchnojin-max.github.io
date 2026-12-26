@@ -1,4 +1,4 @@
-/* 소요리문답 교육 신청 (2026-12-23 목사님). 신청은 누구나, 명단은 담임목사만(서버 supabase/catechism_apply_20261223.sql 이 막는다). */
+/* 소요리문답 교육 신청 (2026-12-23 목사님). 신청은 누구나, 명단은 담임목사만(서버 supabase/catechism_apply_20261223.sql·20261226.sql 이 막는다). */
 (function () {
   "use strict";
   var $ = function (i) { return document.getElementById(i); }, form = $("ctForm"), msg = $("ctMsg");
@@ -14,8 +14,8 @@
     var b = form.querySelector("button"), f = form.elements; msg.textContent = "";
     if (f.homepage.value) return;                                  // 사람 눈에 안 보이는 칸 — 로봇만 채운다
     b.disabled = true; b.textContent = "보내는 중…";
-    rpc("catechism_submit", { p_name: f.name.value, p_phone: f.phone.value, p_church: f.church.value, p_office: f.office.value, p_agree: f.agree.checked })
-      .then(function () { done("신청되었습니다", "주일 오후 2시, 노진교회당에서 뵙겠습니다. 첫 시간은 2027년 1월 3일입니다."); form.scrollIntoView({ block: "center" }); })
+    rpc("catechism_submit", { p_name: f.name.value, p_phone: f.phone.value, p_church: f.church.value, p_office: f.office.value, p_addr: f.addr.value, p_pastor: f.pastor.value, p_agree: f.agree.checked })
+      .then(function () { done("신청되었습니다", "교회 전화(070-4355-1598)로 확인 전화를 드리겠습니다. 첫 시간은 2027년 1월 3일 주일 오후 2시입니다."); form.scrollIntoView({ block: "center" }); })
       .catch(function (x) { msg.textContent = /[가-힣]/.test(x.message) ? x.message : "인터넷 연결을 확인하고 다시 해 주세요."; b.disabled = false; b.textContent = "신청하기"; });
   });
 
@@ -30,14 +30,15 @@
         box.hidden = false;
         box.innerHTML = "<h2>신청 명단 " + d.rows.length + "명</h2><p>목사님께만 보입니다. 지금 신청을 " + (d.open ? "받고 있습니다." : "마감했습니다.") + "</p>" +
           '<button type="button" data-open="' + !d.open + '">' + (d.open ? "신청 마감하기" : "신청 다시 받기") + "</button><ul>" + d.rows.map(function (p) {
-            return "<li><b>" + esc(p.name) + " " + esc(p.office) + "</b><span>" + esc(p.church) + '</span><a href="tel:' + esc(p.phone) + '">' + esc(p.phone) + "</a><small>" + new Date(p.at).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) +
-              '</small><button type="button" data-del="' + p.id + '" data-n="' + esc(p.name) + '">지우기</button></li>';
+            return "<li><b>" + esc(p.name) + " " + esc(p.office) + "</b>" + (p.again ? "<em>다시 신청</em>" : "") + (p.checked ? '<em class="ok">확인함</em>' : "") + "<span>" + esc(p.church) + '</span><a href="tel:' + esc(p.phone) + '">' + esc(p.phone) + "</a><small>" + new Date(p.at).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) +
+              '</small><p>교회 주소: ' + (esc(p.addr) || "적지 않음") + " · 담임목사: " + (esc(p.pastor) || "적지 않음") + '</p><button type="button" data-chk="' + p.id + '" data-on="' + !p.checked + '">' + (p.checked ? "확인 취소" : "확인함으로 표시") + '</button><button type="button" data-del="' + p.id + '" data-n="' + esc(p.name) + '">지우기</button></li>';
           }).join("") + "</ul>";
       });
     });
   }
   box.addEventListener("click", function (e) {
     var t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.chk) { t.disabled = true; sb.rpc("catechism_check", { p_id: +t.dataset.chk, p_on: t.dataset.on === "true" }).then(function (r) { if (r.error) alert(r.error.message); load(); }); return; }
     var del = t.dataset.del, open = t.dataset.open === "true";
     if (del ? !confirm(t.dataset.n + " 님의 신청을 지울까요? 되돌릴 수 없습니다.") : !confirm(open ? "신청을 다시 받을까요?" : "신청을 마감할까요?")) return;
     t.disabled = true;
