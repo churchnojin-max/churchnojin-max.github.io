@@ -71,6 +71,7 @@
     rpc("fin_boot").then(function (b) {
       setB(b); PRAC = b.today < b.start; try { var s = sessionStorage.getItem("tr_prac"); if (s) PRAC = s === "1"; } catch (e) {}
       frame(); go("home");
+      if (location.hash === "#weekly" && B.role === "owner") rpc("fin_weekly_list").then(function (l) { var w = l.filter(function (x) { return x.status === "draft"; }); if (w.length === 1 && TAB === "home") openBatch(w[0].id); }).catch(function () {});
     }).catch(function (e) { root.innerHTML = '<div class="tr-card">' + esc(/권한/.test(e.message) ? e.message : "불러오지 못했습니다. " + e.message) + "</div>"; });
   }
   function setB(b) { B = b; B.ix = TRP.acctIndex(B.accts); B.bud = {}; (B.budget || []).forEach(function (x) { var a = TRP.findAcct(B.ix, x.moku, x.typ); if (a) B.bud[x.typ + a.moku] = (B.bud[x.typ + a.moku] || 0) + +x.amt; }); }
@@ -90,7 +91,7 @@
     modal("저장하지 않은 자료가 있습니다", "<p>지금 나가면 읽어 온 것과 고친 것이 사라집니다.</p>", [{ t: "계속 고치기", v: null, c: "w" }, { t: "저장하지 않고 나가기", v: 0, c: "r" }, { t: "저장하고 나가기", v: 1, run: function () { return save(); } }]).then(function (r) { if (r) { D = null; next(); } });
   }
   window.addEventListener("beforeunload", function (e) { if (TAB === "edit" && D && D.dirty) { e.preventDefault(); e.returnValue = ""; } });
-  function go(t, arg) {
+  function go(t, arg) { var pn = root.querySelector(".tr-note.prac"); if (pn) pn.hidden = t === "edit" && !!(D && D.weekly);
     TAB = t; busyN++; var hi = { edit: "up", one: "list" }[t] || t;
     root.querySelectorAll(".tr-tabs button").forEach(function (b) { b.classList.toggle("on", b.dataset.t === hi); if (b.dataset.t === hi) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
     ({ home: vHome, up: vUp, list: vList, edit: vEdit, one: vOne, ledger: vLedger, stats: vStats, close: vClose, people: vPeople })[t](arg);
@@ -102,13 +103,13 @@
   function vHome() {
     var ym = B.today.slice(0, 7), y = B.today.slice(0, 4), sun = plus(B.today, -dt(B.today).getUTCDay());
     if (PRAC) { /* 연습장은 넣은 자료의 해를 그대로 본다 */ }
-    load("불러오는 중입니다…", Promise.all([rpc("fin_batch_list", { p_practice: PRAC }), rpc("fin_stats", { p_from: y + "-01-01", p_to: y + "-12-31", p_unit: "month", p_practice: PRAC, p_fund: null }), rpc("fin_stats", { p_from: sun, p_to: plus(sun, 6), p_unit: "week", p_practice: PRAC, p_fund: null })]), function (r) {
+    load("불러오는 중입니다…", Promise.all([rpc("fin_batch_list", { p_practice: PRAC }), rpc("fin_stats", { p_from: y + "-01-01", p_to: y + "-12-31", p_unit: "month", p_practice: PRAC, p_fund: null }), rpc("fin_stats", { p_from: sun, p_to: plus(sun, 6), p_unit: "week", p_practice: PRAC, p_fund: null }), rpc("fin_weekly_list")]), function (r) {
       var list = r[0], sum = function (a, t, p) { return a.reduce(function (s, x) { return s + (x.typ === t && (!p || x.p.slice(0, 7) === p) ? +x.amt : 0); }, 0); };
       var drafts = list.filter(function (b) { return b.status === "draft"; });
-      main().innerHTML = '<div class="tr-kpi"><div><span>이번 주 수입</span><b>' + won(sum(r[2], "수입")) + "</b></div><div><span>" + +ym.slice(5) + "월 수입</span><b>" + won(sum(r[1], "수입", ym)) + "</b></div><div><span>" + +ym.slice(5) + "월 지출</span><b>" + won(sum(r[1], "지출", ym)) + "</b></div><div><span>" + y + "년 수입 − 지출</span><b>" + won(sum(r[1], "수입") - sum(r[1], "지출")) + "</b></div></div>" +
+      main().innerHTML = wkBox(r[3]) + '<div class="tr-kpi"><div><span>이번 주 수입</span><b>' + won(sum(r[2], "수입")) + "</b></div><div><span>" + +ym.slice(5) + "월 수입</span><b>" + won(sum(r[1], "수입", ym)) + "</b></div><div><span>" + +ym.slice(5) + "월 지출</span><b>" + won(sum(r[1], "지출", ym)) + "</b></div><div><span>" + y + "년 수입 − 지출</span><b>" + won(sum(r[1], "수입") - sum(r[1], "지출")) + "</b></div></div>" +
         (drafts.length ? '<div class="tr-card"><h2>아직 장부에 올리지 않은 자료 ' + drafts.length + "건</h2>" + batchTable(drafts) + "</div>" : "") +
         '<div class="tr-card"><h2>자료 올리기</h2>' + upBox() + "</div>" + '<div class="tr-card"><h2>최근 올린 자료</h2>' + (list.length ? batchTable(list.filter(function (b) { return b.status !== "draft"; }).slice(0, 8)) : '<p class="mut">아직 올린 자료가 없습니다. 위에서 재정부가 뽑은 파일이나 사진을 올려 보세요.</p>') + "</div>";
-      bindUp(); bindBatches(); badge(drafts.length);
+      bindUp(); bindBatches(); badge(drafts.length); bindWk();
     });
   }
   function badge(n) { var b = root.querySelector('.tr-tabs [data-t="list"]'); if (b) b.innerHTML = "올린 자료" + (n ? "<i>" + n + "</i>" : ""); }
@@ -127,6 +128,37 @@
     return h;
   }
   function mine(b) { return isHead() || b.created_by === B.uid; }
+
+  // ───────── 이번 주 헌금 전체 입력하기 (2026-12-26 목사님) ─────────
+  // 헌금 내역서를 찍어 올림 → 읽음 → 확인 → 목사님께 보내기 → 목사님이 확인하면 장부로(fin_weekly_send · fin_batch_post)
+  var WK = [];
+  function wkBox(list) {
+    var wait = (list || []).filter(function (b) { return b.status === "draft"; }), done = (list || []).filter(function (b) { return b.status === "posted"; }), own = B.role === "owner";
+    return (wait.length ? '<div class="tr-card" style="border-color:var(--gold)"><h2>' + (own ? "확인을 기다리는 헌금" : "목사님 확인을 기다리는 헌금") + "</h2>" + wait.map(function (b) {
+        return '<div class="tr-row sp" style="padding:6px 0"><div><b>' + esc(b.title) + '</b><div class="mut">' + num(b.n) + "줄 · " + won(b.income) + " · " + esc(b.created_name) + " · " + when(b.sent_at || b.created_at) + '</div></div><button class="b" data-wk="' + b.id + '">' + (own ? "보고 확인하기" : "다시 보기") + "</button></div>"; }).join("") + "</div>" : "") +
+      '<div class="tr-card"><h2>이번 주 헌금 전체 입력하기</h2><p style="margin:0 0 12px">헌금 내역서를 찍어 올리면 이름과 금액을 읽어 옵니다. 맞는지 보고 ' + (own ? "확인을 누르면 장부에 들어갑니다." : "목사님께 보내면 끝납니다.") + "</p>" +
+      '<div class="tr-row"><button class="b" id="wkCam">사진 찍기</button><button class="b w" id="wkPic">찍어 둔 사진 고르기</button></div><div id="wkS" aria-live="polite"></div>' +
+      '<p class="mut" style="margin:12px 0 0">종이가 두 장이면 두 장 모두 찍어 주세요. 총합계 줄까지 나오게, 그림자 없이 바로 위에서 찍으면 잘 읽힙니다.' + (PRAC ? " 연습장을 보고 있어도 여기서 보낸 것은 실제 장부로 갑니다." : "") + '</p>' +
+      (done.length ? '<p class="mut" style="margin:6px 0 0">지난 8일 안에 장부에 들어간 것: ' + done.map(function (b) { return esc(b.title) + " " + won(b.income); }).join(", ") + "</p>" : "") +
+      '<input type="file" id="wkFc" accept="image/*" capture="environment" hidden><input type="file" id="wkFp" accept="image/*" multiple hidden></div>';
+  }
+  function bindWk() {
+    var m = main(), q = function (s) { return m.querySelector(s); }; if (!q("#wkCam")) return; WK = [];
+    q("#wkCam").onclick = function () { q("#wkFc").click(); }; q("#wkPic").onclick = function () { q("#wkFp").click(); };
+    q("#wkFc").onchange = q("#wkFp").onchange = function () { [].forEach.call(this.files, function (f) { if (/^image\//.test(f.type)) WK.push(f); }); this.value = ""; show(); };
+    m.querySelectorAll("[data-wk]").forEach(function (b) { b.onclick = function () { openBatch(+b.dataset.wk); }; });
+    function show() {
+      var s = q("#wkS"); s.querySelectorAll("img").forEach(function (i) { URL.revokeObjectURL(i.src); });
+      s.innerHTML = WK.length ? '<div class="tr-row" style="margin-top:14px">' + WK.map(function (f, i) { return '<div style="text-align:center"><img src="' + URL.createObjectURL(f) + '" alt="올릴 사진 ' + (i + 1) + '" style="width:96px;height:128px;object-fit:cover;border-radius:8px;border:1px solid var(--ln);display:block"><button class="b w s" data-del="' + i + '" style="margin-top:6px">빼기</button></div>'; }).join("") + '</div><div class="tr-row" style="margin-top:12px"><button class="b" id="wkGo">' + WK.length + "장 읽기 시작</button></div>" : "";
+      s.querySelectorAll("[data-del]").forEach(function (b) { b.onclick = function () { WK.splice(+b.dataset.del, 1); show(); }; });
+      if (q("#wkGo")) q("#wkGo").onclick = function () { readPhotos(WK.slice(), false, true); };
+      q("#wkCam").textContent = WK.length ? "한 장 더 찍기" : "사진 찍기";
+    }
+  }
+  function wkTable() {
+    var t = {}, o = []; D.rows.forEach(function (r) { if (r.skip) return; var k = r.acct || r.raw || "항목 없음"; if (!t[k]) { t[k] = [0, 0]; o.push(k); } t[k][0]++; t[k][1] += r.amount; });
+    return '<div class="tr-tw" style="margin-top:12px"><table><thead><tr><th>항목</th><th class="n">줄</th><th class="n">금액</th></tr></thead><tbody>' + o.map(function (k) { return "<tr><td>" + esc(k) + '</td><td class="n">' + num(t[k][0]) + '</td><td class="n">' + num(t[k][1]) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+  }
 
   // ───────── 올리기 ─────────
   function upBox() {
@@ -195,9 +227,9 @@
       return new Promise(function (ok) { (function t(q) { c.toBlob(function (x) { if (x.size > 2600000 && q > 0.5) t(q - 0.12); else ok(x); }, "image/jpeg", q); })(0.86); });
     });
   }
-  function readPhotos(files, rcp) {
+  function readPhotos(files, rcp, wk) {
     if (files.length > 12) return say("사진은 한 번에 12장까지입니다", "나눠서 올려 주세요.");
-    TAB = "edit"; busy("사진 크기를 줄이는 중입니다…"); var out = [], opt = { year: B.today < B.start && !PRAC ? B.start.slice(0, 4) : B.today.slice(0, 4) };
+    TAB = "edit"; busy("사진 크기를 줄이는 중입니다…"); var out = [], opt = { year: !wk && B.today < B.start && !PRAC ? B.start.slice(0, 4) : B.today.slice(0, 4) };
     files.reduce(function (p, f) { return p.then(function () { return shrink(f, rcp ? 1800 : 2400).then(function (b) { return hash(b).then(function (h) { if (!out.some(function (x) { return x.hash === h; })) out.push({ blob: b, ext: "jpg", type: "image/jpeg", hash: h, name: f.name }); }); }); }); }, Promise.resolve()).then(function () {
       var done = 0, tell = function () { busyText("AI가 사진을 읽는 중입니다… (" + done + "/" + out.length + "장) 한 장에 10~40초 걸립니다."); }; tell();
       var res = [], next = 0, one = function () { if (next >= out.length) return Promise.resolve(); var i = next++, x = out[i];
@@ -206,9 +238,14 @@
       return Promise.all([one(), one(), one()]).then(function () {
         var rows = [], si = null, so = null, notes = []; res.forEach(function (r, i) { r.rows.forEach(function (x) { x.pic = i; rows.push(x); }); if (r.stated_in) si = (si || 0) + r.stated_in; if (r.stated_out) so = (so || 0) + r.stated_out; if (r.fail) notes.push(r.fail); else if (r.note) notes.push(r.note); else if (!r.rows.length) notes.push(out[i].name + ": 읽은 줄이 없습니다."); });
         var ds = rows.map(function (r) { return r.d; }).filter(Boolean).sort();
+        if (wk) {
+          if (!rows.length) { go("home"); return say("헌금 내역을 읽지 못했습니다", (notes.length ? notes.join("\n") + "\n\n" : "") + "글씨가 또렷하게 나오도록 다시 찍어 주세요."); }
+          if (ds.length && ds[0] === ds[ds.length - 1]) rows.forEach(function (x) { if (!x.d) x.d = ds[0]; });
+          return draft({ weekly: true, practice: false, kind: "photo", title: (ds[0] ? md(ds[0]) + " " : "") + "헌금", file_name: out.length + "장", files: out, file_hash: out.map(function (x) { return x.hash; }).sort().join("").slice(0, 64), rows: rows, stated_in: si, note: res.filter(function (r) { return r.fail; }).map(function (r) { return "읽지 못한 사진 — " + r.fail; }).join("\n"), ai: true });
+        }
         draft({ kind: rcp ? "receipt" : "photo", title: (ds[0] ? md(ds[0]) + " " : "") + (rcp ? "영수증 " : "장부 사진 ") + out.length + "장", file_name: out.length + "장", files: out, file_hash: out.map(function (x) { return x.hash; }).sort().join("").slice(0, 64), rows: rows.length ? rows : [blank()], stated_in: si, stated_out: so, note: notes.join("\n"), ai: true, summary: res.length > 0 && res.every(function (r) { return r.summary; }), period_from: (res[0] || {}).period_from || "", period_to: (res[0] || {}).period_to || "" });
       });
-    }).catch(function (e) { go("up", REPL); oops(e); });
+    }).catch(function (e) { go(wk ? "home" : "up", REPL); oops(e); });
   }
   function receipt(r, name) {
     var rows = ((r && r.receipts) || []).map(function (x) { var s = x.store + " " + x.items, g = /주유|경유|휘발유|오일|정비|타이어|세차|주차|하이패스/.test(s) ? "자동차관리비" : /꽃|화원/.test(s) ? "예배장식비" : /한전|전기요금|수도|통신|인터넷|KT/.test(s) ? "공공요금" : /마트|식자재|정육|쌀|부식/.test(s) ? "식당운영비" : /서점|도서/.test(s) ? "목회도서비" : /철물|공구|자재|페인트/.test(s) ? "시설,비품관리비" : "", a = g && TRP.findAcct(B.ix, g, "지출");
@@ -217,9 +254,9 @@
   }
 
   // ───────── 확인·고치기 ─────────
-  function toDraft(r) { var b = r.batch; D = { id: b.id, title: b.title, kind: b.kind, summary: b.summary, fund: b.fund, practice: b.practice, period_from: b.period_from || "", period_to: b.period_to || "", file_name: b.file_name, files: [], file_paths: b.file_paths, stated_in: b.stated_in, stated_out: b.stated_out, note: b.note || "", replaces: b.replaces, dirty: false, saved: true, rows: r.rows.map(function (x) { return { id: x.id, typ: x.typ || "", d: x.d || "", hang: x.hang || "", acct: x.acct || "", raw: x.acct && !TRP.findAcct(B.ix, x.acct, x.typ) ? x.acct : !x.acct && x.orig ? x.orig.acct || "" : "", party: x.party || "", memo: x.memo || "", method: x.method || "", amount: +x.amount, skip: x.skip, low: x.orig && x.orig.low, orig: x.orig }; }) }; D.rows.forEach(function (x) { if (x.raw) x.acct = ""; }); PAGE = 0; ONLY = false; }
+  function toDraft(r) { var b = r.batch; D = { id: b.id, title: b.title, kind: b.kind, summary: b.summary, fund: b.fund, practice: b.practice, weekly: b.weekly, sent: b.sent_at, period_from: b.period_from || "", period_to: b.period_to || "", file_name: b.file_name, files: [], file_paths: b.file_paths, stated_in: b.stated_in, stated_out: b.stated_out, note: b.note || "", replaces: b.replaces, dirty: false, saved: true, rows: r.rows.map(function (x) { return { id: x.id, typ: x.typ || "", d: x.d || "", hang: x.hang || "", acct: x.acct || "", raw: x.acct && !TRP.findAcct(B.ix, x.acct, x.typ) ? x.acct : !x.acct && x.orig ? x.orig.acct || "" : "", party: x.party || "", memo: x.memo || "", method: x.method || "", amount: +x.amount, skip: x.skip, low: x.orig && x.orig.low, orig: x.orig }; }) }; D.rows.forEach(function (x) { if (x.raw) x.acct = ""; }); PAGE = 0; ONLY = false; }
   function issues(r) {
-    var o = []; if (r.skip) return o; if (!r.typ) o.push("수입·지출"); if (!r.d) o.push("날짜"); else if (!D.practice && r.d < B.start) o.push("실제 장부 시작(" + B.start.replace(/-/g, ".") + ") 전 날짜"); else if ((B.closed || []).some(function (c) { return c.ym === r.d.slice(0, 7); }) && !D.practice) o.push("이미 마감한 달"); if (!r.acct) o.push(r.raw ? "항목(자료에는 「" + r.raw + "」)" : "항목"); if (!r.amount) o.push("금액"); return o;
+    var o = []; if (r.skip) return o; if (!r.typ) o.push("수입·지출"); if (!r.d) o.push("날짜"); else if (!D.practice && !D.weekly && r.d < B.start) o.push("실제 장부 시작(" + B.start.replace(/-/g, ".") + ") 전 날짜"); else if ((B.closed || []).some(function (c) { return c.ym === r.d.slice(0, 7); }) && !D.practice) o.push("이미 마감한 달"); if (!r.acct) o.push(r.raw ? "항목(자료에는 「" + r.raw + "」)" : "항목"); if (!r.amount) o.push("금액"); return o;
   }
   function soft(r) { if (r.skip) return ""; var a = []; if (r.low) a.push("글씨가 흐려 확실하지 않습니다. 원본과 견줘 주세요."); if (r.dup === "exact") a.push("장부에 똑같은 줄이 이미 있습니다."); if (r.dup === "sum") a.push("이 항목은 장부에 이미 " + won(r.dupAmt) + "이 있습니다. 합계를 또 넣으면 두 번 계산됩니다."); if (r.amount < 0) a.push("빼는 금액입니다."); return a.join(" "); }
   function acctOpts(typ, sel) { var h = {}, o = '<option value="">항목 고르기</option>'; B.accts.forEach(function (a) { if (typ && a.typ !== typ) return; (h[a.hang] = h[a.hang] || []).push(a); }); Object.keys(h).forEach(function (k) { o += '<optgroup label="' + esc(k) + '">' + h[k].map(function (a) { return '<option value="' + esc(a.typ + "|" + a.moku) + '"' + (sel === a.moku ? " selected" : "") + ">" + esc(a.moku) + "</option>"; }).join("") + "</optgroup>"; }); return o; }
@@ -227,15 +264,15 @@
   function vEdit() {
     var raws = {}; D.rows.forEach(function (r) { if (!r.skip && r.raw && !r.acct) (raws[r.typ + "|" + r.raw] = raws[r.typ + "|" + r.raw] || []).push(r); }); var rk = Object.keys(raws);
     var noD = D.rows.filter(function (r) { return !r.skip && !r.d; }).length;
-    main().innerHTML = '<div class="tr-card"><div class="tr-row sp"><h2 style="margin:0;color:var(--g);font-size:1.15rem">읽은 내용 확인</h2><span class="mut">' + KIND[D.kind] + (D.file_name ? " · " + esc(D.file_name) : "") + "</span></div>" +
+    main().innerHTML = '<div class="tr-card"><div class="tr-row sp"><h2 style="margin:0;color:var(--g);font-size:1.15rem">' + (D.weekly ? "이번 주 헌금 확인" : "읽은 내용 확인") + '</h2><span class="mut">' + KIND[D.kind] + (D.file_name ? " · " + esc(D.file_name) : "") + "</span></div>" +
       '<div class="tr-row" style="margin-top:12px;align-items:flex-end"><label class="f" style="flex:2 1 260px">자료 이름<input id="eT" value="' + esc(D.title) + '" placeholder="예: 1월 첫째 주 헌금"></label><label class="f" style="flex:1 1 170px">회계<select id="eF">' + (B.funds || []).concat((B.funds || []).indexOf(D.fund) < 0 ? [D.fund] : []).map(function (f) { return "<option" + (f === D.fund ? " selected" : "") + ">" + esc(f) + "</option>"; }).join("") + '</select></label><span id="eO" class="tr-row"></span></div>' +
       (D.sheets && D.sheets.length > 1 ? '<div class="tr-note" style="margin-top:12px">파일 안에 표가 ' + D.sheets.length + "개 있습니다. 올릴 것만 고르세요. <span class=\"mut\">고르기를 바꾸면 아래에서 고친 내용은 처음으로 돌아갑니다.</span>" + D.sheets.map(function (s, i) { return '<label class="tr-row" style="margin-top:6px"><input type="checkbox" data-sh="' + i + '"' + (s.use ? " checked" : "") + "> <b>" + esc(s.name) + "</b> <span>" + (s.summary ? "항목별 합계표" : "명세") + " · " + num(s.rows.length) + "줄 · " + won(s.sums["수입"] + s.sums["지출"]) + "</span></label>"; }).join("") + "</div>" : "") +
       (D.note ? '<div class="tr-note" style="margin-top:12px">' + esc(D.note).replace(/\n/g, "<br>") + "</div>" : "") +
-      (D.summary ? '<div class="tr-note" style="margin-top:12px"><b>항목별 합계만 있는 결산서입니다.</b> 날짜별 명세를 이미 올렸다면 이 자료는 올리지 마세요. 합계는 <label>날짜 <input type="date" id="eS" value="' + esc(D.period_to) + '"></label> 하루에 적힙니다. 주별 통계에는 맞지 않습니다.</div>' : "") + '<div id="eC"></div>' +
+      (D.summary ? '<div class="tr-note" style="margin-top:12px"><b>항목별 합계만 있는 결산서입니다.</b> 날짜별 명세를 이미 올렸다면 이 자료는 올리지 마세요. 합계는 <label>날짜 <input type="date" id="eS" value="' + esc(D.period_to) + '"></label> 하루에 적힙니다. 주별 통계에는 맞지 않습니다.</div>' : "") + '<div id="eC"></div>' + (D.weekly ? '<div id="eW"></div>' : "") +
       (rk.length ? '<div class="tr-note bad" style="margin-top:12px"><b>항목표에 없는 이름 ' + rk.length + "가지</b> — 한 번 고르면 같은 이름이 모두 바뀝니다." + rk.slice(0, 40).map(function (k, i) { return '<div class="tr-row" style="margin-top:8px"><span style="min-width:150px">「' + esc(k.split("|").slice(1).join("|")) + "」 " + raws[k].length + '줄</span><select data-map="' + i + '" aria-label="바꿀 항목">' + acctOpts(raws[k][0].typ) + '</select><button class="b w s" data-new="' + i + '">새 항목으로 더하기</button></div>'; }).join("") + "</div>" : "") +
       (noD ? '<div class="tr-note bad" style="margin-top:12px"><label>날짜가 없는 ' + num(noD) + '줄에 한꺼번에 넣을 날짜 <input type="date" id="eD"></label></div>' : "") + "</div>" +
       '<div class="tr-card"><div class="tr-row sp" style="margin-bottom:10px"><label class="tr-row"><input type="checkbox" id="eOnly"' + (ONLY ? " checked" : "") + '> 살펴볼 줄만 보기</label><div class="tr-row"><button class="b w s" id="ePaste">엑셀에서 붙여넣기</button><button class="b w s" id="eAdd">한 줄 더하기</button></div></div><div id="eR"></div></div>' +
-      '<div class="tr-bar tr-row sp"><div id="eSum" aria-live="polite"></div><div class="tr-row"><button class="b w" id="eSave">저장만 하기</button><button class="b" id="ePost">' + (D.practice ? "연습장에 올리기" : "장부에 올리기") + "</button></div></div>";
+      '<div class="tr-bar tr-row sp"><div id="eSum" aria-live="polite"></div><div class="tr-row"><button class="b w" id="eSave"' + (D.weekly && !D.id ? " hidden" : "") + '>저장만 하기</button><button class="b" id="ePost">' + postText() + "</button></div></div>";
     var m = main(), q = function (s) { return m.querySelector(s); };
     q("#eT").oninput = function () { D.title = this.value; dirty(); }; q("#eF").onchange = function () { D.fund = this.value; dirty(); };
     m.querySelectorAll("[data-sh]").forEach(function (c) { c.onchange = function () { D.sheets[+c.dataset.sh].use = c.checked; Object.assign(D, fromSheets(D.sheets)); PAGE = 0; dirty(); vEdit(); }; });
@@ -246,7 +283,7 @@
     q("#eOnly").onchange = function () { ONLY = this.checked; PAGE = 0; rowsView(); };
     q("#eAdd").onclick = function () { D.rows.push(blank(D.rows[D.rows.length - 1])); ONLY = false; q("#eOnly").checked = false; PAGE = Math.floor((D.rows.length - 1) / 100); dirty(); rowsView(); var l = m.querySelectorAll("#eR [data-f=party]"); if (l.length) l[l.length - 1].focus(); };
     q("#ePaste").onclick = paste; q("#eSave").onclick = function () { var b = this; b.disabled = true; save().then(function () { b.disabled = false; b.textContent = "저장했습니다"; setTimeout(function () { b.textContent = "저장만 하기"; }, 2000); }).catch(function (e) { b.disabled = false; oops(e); }); };
-    q("#ePost").onclick = function () { post(this); };
+    q("#ePost").onclick = function () { if (D.weekly && B.role !== "owner") send(this); else post(this); };
     origBtns(q("#eO"), D); rowsView();
   }
   function mapTo(rs, typ, moku) { var a = TRP.findAcct({ x: B.accts.filter(function (z) { return z.typ === typ && z.moku === moku; }) }, "x", typ) || B.accts.filter(function (z) { return z.typ === typ && z.moku === moku; })[0]; rs.forEach(function (r) { r.typ = typ; r.acct = moku; r.hang = a ? a.hang : ""; r.raw = ""; }); dirty(); vEdit(); }
@@ -283,13 +320,24 @@
   function sumView() {
     var s = sums(), m = main(), line = function (t, v, st) { if (st === null || st === undefined) return ""; var d = v - st; return '<div class="tr-note ' + (d ? "bad" : "good") + '" style="margin:12px 0 0">' + t + ": 읽은 합계 " + won(v) + " · 자료에 적힌 합계 " + won(st) + (d ? " — <b>" + won(Math.abs(d)) + (d < 0 ? " 모자랍니다" : " 많습니다") + ". 빠지거나 잘못 읽은 줄이 있는지 보세요.</b>" : " — <b>맞습니다.</b>") + "</div>"; };
     m.querySelector("#eSum").innerHTML = "<b>" + num(s.n) + '줄</b> · <span class="dot i"></span>수입 <b>' + won(s["수입"]) + '</b> · <span class="dot o"></span>지출 <b>' + won(s["지출"]) + "</b>" + (s.bad ? ' · <b style="color:var(--red)">고칠 줄 ' + s.bad + "</b>" : "") + (s.chk ? ' · <span style="color:#614500">살펴볼 줄 ' + s.chk + "</span>" : "");
+    if (m.querySelector("#eW")) m.querySelector("#eW").innerHTML = wkTable();
     m.querySelector("#eC").innerHTML = line("수입", s["수입"], D.stated_in) + line("지출", s["지출"], D.stated_out);
   }
-  function save() {
+  function save(send) {
     if (!D.title.trim()) return Promise.reject(new Error("자료 이름을 적어 주세요."));
     var doc = D, up = doc.id || doc.file_paths ? Promise.resolve(doc.file_paths || []) : doc.files.reduce(function (p, f) { return p.then(function (a) { return (f.hash ? Promise.resolve(f.hash) : hash(f.blob)).then(function (h) { return put(B.uid + "/" + B.today.slice(0, 4) + "/" + h.slice(0, 32) + "." + f.ext, f.blob, f.type); }).then(function (x) { a.push(x); return a; }); }); }, Promise.resolve([]));
-    return up.then(function (paths) { doc.file_paths = paths; return rpc("fin_batch_save", { p: { id: doc.id, title: doc.title, kind: doc.kind, summary: doc.summary, fund: doc.fund, practice: doc.practice, period_from: doc.period_from, period_to: doc.period_to, file_name: doc.file_name, file_paths: paths, file_hash: doc.file_hash, stated_in: doc.stated_in, stated_out: doc.stated_out, replaces: doc.replaces, note: doc.note, rows: doc.rows.map(function (r) { return { id: r.id, typ: r.typ, d: r.d, hang: r.hang, acct: r.acct || r.raw, party: r.party, memo: r.memo, method: r.method, amount: r.amount, skip: r.skip, orig: r.orig }; }) } }); })
+    return up.then(function (paths) { doc.file_paths = paths; return rpc(send ? "fin_weekly_send" : "fin_batch_save", { p: { id: doc.id, title: doc.title, kind: doc.kind, summary: doc.summary, fund: doc.fund, practice: doc.practice, period_from: doc.period_from, period_to: doc.period_to, file_name: doc.file_name, file_paths: paths, file_hash: doc.file_hash, stated_in: doc.stated_in, stated_out: doc.stated_out, replaces: doc.replaces, note: doc.note, rows: doc.rows.map(function (r) { return { id: r.id, typ: r.typ, d: r.d, hang: r.hang, acct: r.acct || r.raw, party: r.party, memo: r.memo, method: r.method, amount: r.amount, skip: r.skip, orig: r.orig }; }) } }); })
       .then(function (r) { doc.id = r.id; doc.dirty = false; return r.id; });
+  }
+  function postText() { return D && D.weekly ? (B.role === "owner" ? "확인했습니다 · 장부에 넣기" : D.sent ? "고쳐서 다시 보내기" : "목사님께 보내기") : D && D.practice ? "연습장에 올리기" : "장부에 올리기"; }
+  function send(btn) {
+    var s = sums(); if (s.bad) { ONLY = true; PAGE = 0; main().querySelector("#eOnly").checked = true; rowsView(); return say("아직 고칠 줄이 있습니다", s.bad + "줄에 날짜·항목·금액이 빠졌거나 맞지 않습니다. 그 줄만 모아 보여 드립니다."); }
+    if (!s.n) return say("보낼 줄이 없습니다", "한 줄 이상 있어야 합니다.");
+    var off = D.stated_in !== null && D.stated_in !== undefined && +D.stated_in !== s["수입"];
+    modal("목사님께 보내기", '<p style="font-size:1.1em">' + num(s.n) + "줄 · <b>" + won(s["수입"]) + "</b></p>" + (off ? '<div class="tr-note bad">내역서에 적힌 총합계(' + won(D.stated_in) + ")와 다릅니다. 그래도 보낼까요?</div>" : "") + "<p>목사님이 확인하시면 장부에 들어갑니다.</p>", [CANCEL, { t: "보내기", v: 1 }]).then(function (ok) {
+      if (!ok) return; btn.disabled = true; btn.textContent = "보내는 중…";
+      return save(true).then(function () { D = null; go("home"); root.scrollIntoView(); return say("목사님께 보냈습니다", "목사님께 알림이 갑니다. 확인하시면 장부에 들어갑니다."); });
+    }).catch(function (e) { btn.disabled = false; btn.textContent = postText(); oops(e); });
   }
   function post(btn, force) {
     var s = sums(); if (s.bad) { ONLY = true; PAGE = 0; main().querySelector("#eOnly").checked = true; rowsView(); return say("아직 고칠 줄이 있습니다", s.bad + "줄에 날짜·항목·금액이 빠졌거나 맞지 않습니다. 그 줄만 모아 보여 드립니다."); }
@@ -298,18 +346,19 @@
     var ask = force ? Promise.resolve(1) : modal(D.practice ? "연습장에 올리기" : "장부에 올리기", '<p style="font-size:1.1em">' + num(s.n) + "줄 · 수입 <b>" + won(s["수입"]) + "</b> · 지출 <b>" + won(s["지출"]) + "</b></p>" + (off.length ? '<div class="tr-note bad">자료에 적힌 ' + off.map(function (x) { return x[0] + " 합계(" + won(x[1]) + ")"; }).join(", ") + "와 다릅니다. 그래도 올릴까요?</div>" : "") + (D.replaces ? "<p>옛 자료는 저절로 내려갑니다.</p>" : ""), [CANCEL, { t: "올리기", v: 1 }]);
     ask.then(function (ok) {
       if (!ok) return; btn.disabled = true; btn.textContent = "올리는 중…"; var id;
-      return save().then(function (x) { id = x; return rpc("fin_batch_post", { p_id: id, p_force: !!force }); }).then(function (r) {
+      return save(D.weekly && !D.sent).then(function (x) { id = x; if (D.weekly) D.sent = 1; return rpc("fin_batch_post", { p_id: id, p_force: !!force }); }).then(function (r) {
         if (r.ok) { D = null; return reB().then(function () { return rpc("fin_batch_get", { p_id: id }); }).then(function (g) { go("one", g); root.scrollIntoView(); }); }
-        btn.disabled = false; btn.textContent = "장부에 올리기"; return dups(r.check, btn);
+        btn.disabled = false; btn.textContent = postText(); return dups(r.check, btn);
       });
-    }).catch(function (e) { btn.disabled = false; btn.textContent = D && D.practice ? "연습장에 올리기" : "장부에 올리기"; oops(e); });
+    }).catch(function (e) { btn.disabled = false; btn.textContent = postText(); oops(e); });
   }
   function dups(c, btn) {
     c.rows.forEach(function (x) { var r = D.rows[x.ord - 1]; if (r) { r.dup = x.why; r.dupAmt = x.amt; } }); rowsView();
     var ex = c.rows.filter(function (x) { return x.why === "exact"; }).length, su = c.rows.length - ex, n = sums().n;
-    var b = [CANCEL, { t: "그래도 모두 올리기", v: "all", c: "r" }]; if (c.rows.length && c.rows.length < n) b.push({ t: "겹친 줄 빼고 올리기", v: "skip" });
-    return modal("이미 장부에 있는 것과 겹칩니다", "<p>" + (c.files.length ? "같은 파일을 이미 올렸습니다: <b>" + c.files.map(function (f) { return esc(f.title); }).join(", ") + "</b><br>" : "") + (ex ? "날짜·항목·이름·금액이 똑같은 줄 <b>" + ex + "줄</b><br>" : "") + (su ? "장부에 이미 있는 항목의 합계 <b>" + su + "줄</b><br>" : "") + "</p><p class=\"mut\">그대로 올리면 두 번 계산될 수 있습니다.</p>", b).then(function (r) {
+    var all = D.weekly && c.rows.length && +c.day === sums()["수입"], b = [CANCEL, { t: "그래도 모두 올리기", v: "all", c: "r" }]; if (all) b = [CANCEL, { t: "이미 다 있으니 이 자료 치우기", v: "drop" }]; else if (c.rows.length && c.rows.length < n) b.push({ t: "겹친 줄 빼고 올리기", v: "skip" }); else if (D.weekly && c.rows.length) b.push({ t: "이미 다 있으니 이 자료 치우기", v: "drop" });
+    return modal("이미 장부에 있는 것과 겹칩니다", "<p>" + (c.files.length ? "같은 파일을 이미 올렸습니다: <b>" + c.files.map(function (f) { return esc(f.title); }).join(", ") + "</b><br>" : "") + (ex ? "날짜·항목·이름·금액이 똑같은 줄 <b>" + ex + "줄</b><br>" : "") + (su ? "장부에 이미 있는 항목의 합계 <b>" + su + "줄</b><br>" : "") + (D.weekly && +c.day ? "그날 장부에 이미 있는 헌금: <b>" + won(c.day) + "</b>" + (all ? " (이 내역서와 같은 금액)" : "") : "") + "</p><p class=\"mut\">그대로 올리면 두 번 계산될 수 있습니다.</p>", b).then(function (r) {
       if (!r) { ONLY = c.rows.length > 0; main().querySelector("#eOnly").checked = ONLY; PAGE = 0; return rowsView(); }
+      if (r.v === "drop") return rpc("fin_batch_act", { p_id: D.id, p_act: "discard", p_reason: "장부에 이미 모두 있음" }).then(function () { D = null; go("home"); }).catch(oops);
       if (r.v === "skip") D.rows.forEach(function (x) { if (x.dup) x.skip = true; }); return post(btn, true);
     });
   }

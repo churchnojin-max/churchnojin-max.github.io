@@ -560,6 +560,20 @@ def cleanup(state):
     state["cleanup_date"] = today
 
 
+def check_weekly_offering():
+    """재정부가 「이번 주 헌금 전체 입력하기」로 보낸 헌금: 목사님 알림 → 확인 뒤 교적 연결·주보 명단(2026-12-26). 일은 주간헌금.js 가 한다."""
+    import shutil, subprocess
+    js, node = Path(r"D:\클코저장소\헌금스캔변환\주간헌금.js"), shutil.which("node") or r"C:\Program Files\nodejs\node.exe"
+    if not js.exists() or not Path(node).exists():
+        return
+    try:
+        r = subprocess.run([node, str(js)] + ([] if PREVIEW else ["--save"]), capture_output=True, stdin=subprocess.DEVNULL, timeout=90, creationflags=0x08000000)
+        for line in (r.stdout + r.stderr).decode("utf-8", "replace").strip().splitlines():
+            log("이번 주 헌금: " + line[:200])
+    except subprocess.TimeoutExpired:
+        log("이번 주 헌금: 시간이 넘어 다음에 다시 합니다")
+
+
 def main():
     if not KEY:
         log("열쇠 파일이 없습니다: " + str(KEY_FILE))
@@ -574,6 +588,7 @@ def main():
         check_special_requests(state)
         check_doc_requests(state)
         check_catechism(state)
+        check_weekly_offering()
         maybe_summary(state, force="--summary-now" in sys.argv)
         maybe_card(state)
         cleanup(state)
