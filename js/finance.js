@@ -81,6 +81,12 @@ console.log('[finance.js] v20260701di');
   function fyOfDate(ds) { var y = +String(ds).slice(0, 4); for (var k = y - 1; k <= y + 1; k++) { var r = fyRange(k); if (ds >= r.from && ds <= r.to) return k; } return y; }
   function inFY(x) { var r = fyRange(M.fy), d = String(x['일자']).slice(0, 10); return d >= r.from && d <= r.to; }
   function vouchersFY() { return M.vouchers.filter(inFY); }
+  // 일천번헌금은 통장도 장부도 따로다(2026-12-26 목사님) → 일반 재정의 수입·잔액·보고서에서 빼고 따로 보인다. 헌금자통계·영수증·헌금명단에는 그대로 들어간다
+  function isIlc(v) { return String(v['구분']) === '수입' && /^일천번/.test(String(v['계정'] || '')); }
+  function mainV() { return M.vouchers.filter(function (v) { return !isIlc(v); }); }
+  function mainFY() { return vouchersFY().filter(function (v) { return !isIlc(v); }); }
+  function ilcSum(from, to) { return M.vouchers.reduce(function (s, v) { var d = fmtD(v['일자']); return s + (isIlc(v) && d >= from && d <= to ? Number(v['금액']) || 0 : 0); }, 0); }
+  function ilcCard(label, amt) { return amt ? '<div class="fin-card" style="display:flex;gap:6px 18px;flex-wrap:wrap;align-items:baseline;border-left:4px solid #BFA06C"><b>일천번헌금 (따로 관리)</b><span>' + esc(label) + ' <b style="font-size:1.1rem">' + won(amt) + '원</b></span><span style="color:#7b8794;font-size:.85rem">위의 수입·잔액에는 들어 있지 않습니다. 줄마다 보기: 장부관리 → 거래장부 → 일천번헌금</span></div>' : ''; }
   M.fy = curFY();
   // 지출 계정 표시: 항-목 (예: 전도비-선물비). 저장·집계는 목(계정명) 그대로.
   function expHang(name) { for (var i = 0; i < M.accounts.length; i++) { var a = M.accounts[i]; if (String(a['구분']) === '지출' && a['계정명'] === name) return a['분류'] || a['상위'] || ''; } return ''; }
@@ -428,17 +434,17 @@ console.log('[finance.js] v20260701di');
       // 주간은 다른 화면(헌금명단·재정보고서)과 같이 주일~토요일. (월~일로 하면 평일에 '이번주'가 늘 비어 보였다)
       var thisWk = weekRange(today()), lastWk = weekRange(shift(today(), -7));
 
-      var fy = vouchersFY(), ti = 0, te = 0, months = {}, order = [];
+      var fy = mainFY(), MV = mainV(), ti = 0, te = 0, months = {}, order = [];
       fy.forEach(function (v) { var amt = Number(v['금액']) || 0, m = String(v['일자']).slice(0, 7); if (!months[m]) { months[m] = { inc: 0, exp: 0 }; order.push(m); } if (String(v['구분']) === '수입') { ti += amt; months[m].inc += amt; } else { te += amt; months[m].exp += amt; } });
       order.sort();
       var carry = carryover(), bal = carry + ti - te;
 
-      function sumByAcc(gubun, from, to) { var m = {}; M.vouchers.forEach(function (v) { if (String(v['구분']) !== gubun) return; var d = fmtD(v['일자']); if (d < from || d > to) return; var a = v['계정'] || ''; m[a] = (m[a] || 0) + (Number(v['금액']) || 0); }); return m; }
+      function sumByAcc(gubun, from, to) { var m = {}; MV.forEach(function (v) { if (String(v['구분']) !== gubun) return; var d = fmtD(v['일자']); if (d < from || d > to) return; var a = v['계정'] || ''; m[a] = (m[a] || 0) + (Number(v['금액']) || 0); }); return m; }
 
       // 항/목 상태표 (cols = [{label, from, to}, …]) — 결산보고서와 같은 계정표 순서·소계(accountRows).
       // (예전에는 하위 목이 없는 항(십일조·감사…)을 빼먹어 모든 금액이 '기타' 한 줄로 몰렸다)
       function statusTable(gubun, cols) {
-        var maps = cols.map(function (c) { return sumByAccount(M.vouchers.filter(function (v) { var d = fmtD(v['일자']); return d >= c.from && d <= c.to; }), gubun); });
+        var maps = cols.map(function (c) { return sumByAccount(MV.filter(function (v) { var d = fmtD(v['일자']); return d >= c.from && d <= c.to; }), gubun); });
         var merged = {};
         maps.forEach(function (mp) { Object.keys(mp).forEach(function (k) { if (!merged[k]) merged[k] = { c: 0, s: 0 }; merged[k].c += mp[k].c; merged[k].s += mp[k].s; }); });
         var struct = accountRows(gubun, merged);
@@ -502,7 +508,7 @@ console.log('[finance.js] v20260701di');
       var PAL = ['#0A84FF', '#30D158', '#FF9F0A', '#FF453A', '#BF5AF2', '#FF375F', '#64D2FF', '#FF9500', '#5E5CE6', '#AC8E68', '#66D4CF', '#FFD60A', '#FF6482', '#32ADE6', '#A2845E', '#34C759'];
       var dnEnts = Object.keys(incFY).map(function (k) { return { k: k, v: incFY[k] }; }).filter(function (e) { return e.v > 0; }).sort(function (a, b) { return b.v - a.v; });
       var dnTotal = dnEnts.reduce(function (s, e) { return s + e.v; }, 0);
-      var dnCount = {}; M.vouchers.forEach(function (v) { if (String(v['구분']) !== '수입') return; var d = fmtD(v['일자']); if (d < fyR.from || d > fyR.to) return; var a = v['계정'] || ''; dnCount[a] = (dnCount[a] || 0) + 1; });
+      var dnCount = {}; MV.forEach(function (v) { if (String(v['구분']) !== '수입') return; var d = fmtD(v['일자']); if (d < fyR.from || d > fyR.to) return; var a = v['계정'] || ''; dnCount[a] = (dnCount[a] || 0) + 1; });
       function donut() {
         if (!dnTotal) return '<p style="color:#9aa5b1;margin-top:12px">내역 없음</p>';
         var R = 68, SW = 22, C = 2 * Math.PI * R, GAP = dnEnts.length > 1 ? 2.5 : 0, off = 0;
@@ -528,7 +534,7 @@ console.log('[finance.js] v20260701di');
           '<div><b>🍩 헌금 항목별 (연간)</b>' + donut() + '</div>' +
         '</div><div id="mcWeek" style="margin-top:16px"></div></div>' +
         // KPI 요약
-        '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px">' + stat('전기 이월금', carry, '#7b8794') + stat('당기 수입', ti, '#1e874b') + stat('당기 지출', te, '#c0392b') + stat('현재 잔액', bal, '#1A3A2F') + '</div>' +
+        '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px">' + stat('전기 이월금', carry, '#7b8794') + stat('당기 수입', ti, '#1e874b') + stat('당기 지출', te, '#c0392b') + stat('현재 잔액', bal, '#1A3A2F') + '</div>' + ilcCard(M.fy + '년', ilcSum(fyR.from, fyR.to)) +
         // 주간 수입/지출 현황
         '<h3 style="margin:6px 0 10px;color:var(--accent,#1A3A2F)">주간 현황 <span style="font-size:.8rem;font-weight:400;color:#9aa5b1">지난주 ' + esc(lastWk.from) + '~' + esc(lastWk.to) + ' · 이번주 ' + esc(thisWk.from) + '~' + esc(thisWk.to) + '</span></h3>' +
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr));gap:16px;margin-bottom:8px">' +
@@ -1428,7 +1434,7 @@ console.log('[finance.js] v20260701di');
   function renderLedger(panel) {
     var _r = fyRange(M.fy);
     var typ = '지출';
-    panel.innerHTML = '<div id="l_typ" role="group" aria-label="볼 내역" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' + ['지출', '수입', '모두'].map(function (k) { return '<button type="button" class="btn btn-line" data-k="' + k + '" style="padding:10px 22px;font-weight:700">' + (k === '모두' ? '수입·지출 함께' : k + ' 내역') + '</button>'; }).join('') + '</div>' +
+    panel.innerHTML = '<div id="l_typ" role="group" aria-label="볼 내역" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' + ['지출', '수입', '일천번', '모두'].map(function (k) { return '<button type="button" class="btn btn-line" data-k="' + k + '" style="padding:10px 22px;font-weight:700">' + (k === '모두' ? '수입·지출 함께' : k === '일천번' ? '일천번헌금' : k + ' 내역') + '</button>'; }).join('') + '</div>' +
       '<div class="fin-card"><div class="fin-grid"><div class="form-field"><label>항목</label><select id="l_acc"><option value="">모든 항목</option></select></div><div class="form-field"><label>시작일</label><input type="date" id="l_from" value="' + _r.from + '"></div><div class="form-field"><label>종료일</label><input type="date" id="l_to" value="' + _r.to + '"></div><div class="form-field"><label>검색(계정/이름/적요)</label><input type="text" id="l_q"></div><div class="form-field" style="align-self:end"><button class="btn btn-solid" id="l_go">조회</button></div></div></div><div id="l_out"></div>';
     var out = panel.querySelector('#l_out');
     function paintTyp() { Array.prototype.forEach.call(panel.querySelectorAll('#l_typ button'), function (b) { var on = b.dataset.k === typ; b.className = 'btn ' + (on ? 'btn-solid' : 'btn-line'); b.setAttribute('aria-pressed', on); }); }
@@ -1436,15 +1442,16 @@ console.log('[finance.js] v20260701di');
       loading(out); paintTyp();
       ensureVouchers().then(function () {
         var accSel = panel.querySelector('#l_acc'), acc = accSel.value, accs = {};
-        M.vouchers.forEach(function (x) { if ((typ === '모두' || String(x['구분']) === typ) && inFY(x)) accs[x['계정']] = 1; });
+        var pool = typ === '일천번' ? M.vouchers.filter(isIlc) : mainV().filter(function (x) { return typ === '모두' || String(x['구분']) === typ; });
+        pool.forEach(function (x) { if (inFY(x)) accs[x['계정']] = 1; });
         if (acc && !accs[acc]) acc = '';
         accSel.innerHTML = '<option value="">모든 항목</option>' + Object.keys(accs).sort().map(function (a) { return '<option value="' + esc(a) + '"' + (a === acc ? ' selected' : '') + '>' + esc(a) + '</option>'; }).join('');
-        var one = typ !== '모두', name = one ? typ + ' 내역' : '거래장부';
+        var one = typ !== '모두', name = !one ? '거래장부' : typ === '일천번' ? '일천번헌금' : typ + ' 내역';
         var f = panel.querySelector('#l_from').value, t = panel.querySelector('#l_to').value, q = panel.querySelector('#l_q').value.trim().toLowerCase();
-        var list = M.vouchers.filter(function (x) { var dd = fmtD(x['일자']); return (!one || String(x['구분']) === typ) && (!acc || x['계정'] === acc) && (!f || dd >= f) && (!t || dd <= t) && (!q || (String(x['계정']) + x['헌금자'] + x['적요']).toLowerCase().indexOf(q) >= 0); }).slice().sort(function (a, b) { return fmtD(b['일자']).localeCompare(fmtD(a['일자'])); });
+        var list = pool.filter(function (x) { var dd = fmtD(x['일자']); return (!acc || x['계정'] === acc) && (!f || dd >= f) && (!t || dd <= t) && (!q || (String(x['계정']) + x['헌금자'] + x['적요']).toLowerCase().indexOf(q) >= 0); }).slice().sort(function (a, b) { return fmtD(b['일자']).localeCompare(fmtD(a['일자'])); });
         var inc = 0, exp = 0; list.forEach(function (x) { if (String(x['구분']) === '수입') inc += Number(x['금액']) || 0; else exp += Number(x['금액']) || 0; });
-        withPrint(out, name, '<div class="fin-card" style="display:flex;gap:24px;flex-wrap:wrap;align-items:center">' + (typ !== '지출' ? '<div>수입 <b style="color:#1e874b">' + won(inc) + '</b></div>' : '') + (typ !== '수입' ? '<div>지출 <b style="color:#c0392b">' + won(exp) + '</b></div>' : '') + (one ? '' : '<div>차액 <b>' + won(inc - exp) + '</b></div>') + '<div style="margin-left:auto">' + list.length + '건</div><button class="btn btn-line mng" style="padding:4px 12px;font-size:.8rem" data-bulk>🗑 선택 삭제</button></div>' +
-          '<div class="fin-card" style="overflow:auto;max-height:560px"><table class="fin-table"><thead><tr><th class="mng" style="width:30px;text-align:center"><input type="checkbox" data-all></th><th>일자</th>' + (one ? '' : '<th>구분</th>') + '<th>항목</th><th>' + (typ === '수입' ? '이름' : typ === '지출' ? '적요' : '상대/적요') + '</th>' + (one ? '<th class="num">금액</th>' : '<th class="num">수입</th><th class="num">지출</th>') + '<th class="mng">입력/수정</th><th class="mng">관리</th></tr></thead><tbody>' +
+        withPrint(out, name, '<div class="fin-card" style="display:flex;gap:24px;flex-wrap:wrap;align-items:center">' + (typ !== '지출' ? '<div>수입 <b style="color:#1e874b">' + won(inc) + '</b></div>' : '') + (typ === '지출' || typ === '모두' ? '<div>지출 <b style="color:#c0392b">' + won(exp) + '</b></div>' : '') + (one ? '' : '<div>차액 <b>' + won(inc - exp) + '</b></div>') + '<div style="margin-left:auto">' + list.length + '건</div><button class="btn btn-line mng" style="padding:4px 12px;font-size:.8rem" data-bulk>🗑 선택 삭제</button></div>' +
+          '<div class="fin-card" style="overflow:auto;max-height:560px"><table class="fin-table"><thead><tr><th class="mng" style="width:30px;text-align:center"><input type="checkbox" data-all></th><th>일자</th>' + (one ? '' : '<th>구분</th>') + '<th>항목</th><th>' + (typ === '수입' || typ === '일천번' ? '이름' : typ === '지출' ? '적요' : '상대/적요') + '</th>' + (one ? '<th class="num">금액</th>' : '<th class="num">수입</th><th class="num">지출</th>') + '<th class="mng">입력/수정</th><th class="mng">관리</th></tr></thead><tbody>' +
           list.map(function (x) { var isIn = String(x['구분']) === '수입'; return '<tr><td class="mng" style="text-align:center"><input type="checkbox" class="rowck" value="' + esc(x['전표ID']) + '"></td><td>' + esc(fmtD(x['일자'])) + '</td>' + (one ? '' : '<td><span class="fin-pill ' + (isIn ? 'in' : 'out') + '">' + esc(x['구분']) + '</span></td>') + '<td>' + esc(isIn ? x['계정'] : accLabelExp(x['계정'])) + '</td><td>' + esc(x['헌금자'] || x['적요'] || '') + '</td>' + (one ? '<td class="num">' + won(x['금액']) + '</td>' : '<td class="num">' + (isIn ? won(x['금액']) : '') + '</td><td class="num">' + (!isIn ? won(x['금액']) : '') + '</td>') + '<td class="mng" style="font-size:.74rem;color:#7b8794;white-space:nowrap">' + auditText(x) + '</td><td class="mng" style="white-space:nowrap"><button class="btn btn-line" style="padding:3px 8px;font-size:.76rem" data-edit="' + esc(x['전표ID']) + '">수정</button> <button class="btn btn-line" style="padding:3px 8px;font-size:.76rem" data-del="' + esc(x['전표ID']) + '">삭제</button></td></tr>'; }).join('') + '</tbody></table></div>',
           null,
           { headers: ['일자', '구분', '계정', '상대/적요', '수입', '지출'], rows: list.map(function (x) { var isIn = String(x['구분']) === '수입'; return [fmtD(x['일자']), x['구분'], x['계정'], (x['헌금자'] || x['적요'] || ''), (isIn ? (Number(x['금액']) || 0) : ''), (!isIn ? (Number(x['금액']) || 0) : '')]; }) });
@@ -1638,7 +1645,7 @@ console.log('[finance.js] v20260701di');
   function renderReport(panel) {
     loading(panel);
     Promise.all([ensureVouchers(), ensureBudget(), ensureSettings()]).then(function () {
-      var fyR = fyRange(M.fy), list = vouchersFY(), carry = carryover();
+      var fyR = fyRange(M.fy), list = mainFY(), carry = carryover();
       var fyMonths = fyMonthsOf(M.fy), nowYM = today().slice(0, 7);
       var months = {}; fyMonths.forEach(function (m) { months[m] = { inc: 0, exp: 0, n: 0 }; });
       list.forEach(function (v) { var m = fmtD(v['일자']).slice(0, 7), x = months[m]; if (!x) return; var a = Number(v['금액']) || 0; x.n++; if (String(v['구분']) === '수입') x.inc += a; else x.exp += a; });
@@ -1681,7 +1688,7 @@ console.log('[finance.js] v20260701di');
         '<div class="fin-card"><div style="display:flex;gap:14px;flex-wrap:wrap">' +
           box('전기 이월금', carry, '#7b8794') + box('당기 수입', ti, '#1e874b') + box('당기 지출', te, '#c0392b') + box('기말 잔액', carry + ti - te, '#1A3A2F') +
         '</div><p class="help" style="margin-top:8px">' + esc(fyR.from) + ' ~ ' + esc(fyR.to) + ' · 기록이 있는 달 ' + dataMonths + '개월 · 전표 ' + list.length + '건' +
-          (carry ? '' : ' · 전기 이월금이 0원입니다(설정 탭에서 넣을 수 있습니다)') + '</p></div>' +
+          (carry ? '' : ' · 전기 이월금이 0원입니다(설정 탭에서 넣을 수 있습니다)') + '</p></div>' + ilcCard(M.fy + '년', ilcSum(fyR.from, fyR.to)) +
         '<div class="fin-card"><b>월별 수입·지출 현황</b><div style="overflow:auto;margin-top:8px"><table class="fin-table"><thead><tr><th>월</th><th class="num">수입</th><th class="num">지출</th><th class="num hide-m">차액</th><th class="num">잔액</th></tr></thead><tbody>' + monthRows +
           '</tbody><tfoot><tr style="font-weight:700;background:#eef2f7"><td>합계</td><td class="num">' + won(ti) + '</td><td class="num">' + won(te) + '</td><td class="num hide-m">' + won(ti - te) + '</td><td class="num">' + won(carry + ti - te) + '</td></tr></tfoot></table></div>' +
           '<p class="help" style="margin-top:4px">잔액 = 전기 이월금 + 그 달까지의 수입 − 지출. 흐린 줄은 기록이 없는 달입니다.</p></div>' +
@@ -1738,12 +1745,12 @@ console.log('[finance.js] v20260701di');
       if (rg.from > rg.to) { out.innerHTML = msgCard('기간 확인', '시작일이 종료일보다 늦습니다.'); return; }
       loading(out);
       Promise.all([ensureVouchers(), ensureSettings(), ensureBudget()]).then(function () {
-        var list = M.vouchers.filter(function (x) { var d = fmtD(x['일자']); return d >= rg.from && d <= rg.to; });
+        var MV = mainV(), list = MV.filter(function (x) { var d = fmtD(x['일자']); return d >= rg.from && d <= rg.to; });
         var accIn = sumByAccount(list, '수입'), accEx = sumByAccount(list, '지출');
         var inc = 0, exp = 0; list.forEach(function (v) { var a = Number(v['금액']) || 0; if (String(v['구분']) === '수입') inc += a; else exp += a; });
         // 기초 잔액 = 시작일이 속한 회계연도의 이월금 + (그 회계연도 시작 ~ 시작일 전날) 수입 − 지출
         var ofy = fyOfDate(rg.from), fyStart = fyRange(ofy).from, priorNet = 0;
-        M.vouchers.forEach(function (v) { var d = fmtD(v['일자']); if (d >= fyStart && d < rg.from) { var a = Number(v['금액']) || 0; priorNet += (String(v['구분']) === '수입') ? a : -a; } });
+        MV.forEach(function (v) { var d = fmtD(v['일자']); if (d >= fyStart && d < rg.from) { var a = Number(v['금액']) || 0; priorNet += (String(v['구분']) === '수입') ? a : -a; } });
         var opening = carryover(ofy) + priorNet, ending = opening + inc - exp;
         var crossFY = fyOfDate(rg.to) !== ofy;
         var content = '<div class="fin-card"><b>' + esc(rg.label) + '</b> <span class="help">' + esc(rg.from) + ' ~ ' + esc(rg.to) + ' · 전표 ' + list.length + '건</span>' +
@@ -1752,7 +1759,7 @@ console.log('[finance.js] v20260701di');
           '<tr><td>수입</td><td class="num" style="color:#1e874b">＋ ' + won(inc) + '</td></tr>' +
           '<tr><td>지출</td><td class="num" style="color:#c0392b">－ ' + won(exp) + '</td></tr>' +
           '<tr style="font-weight:700;background:#eef2f7"><td>기말 잔액</td><td class="num">' + won(ending) + '</td></tr></tbody></table>' +
-          (crossFY ? '<p class="help" style="color:#c0392b">⚠ 기간이 회계연도를 넘어갑니다. 기초 잔액은 시작일이 속한 ' + ofy + '년도 기준입니다.</p>' : '') + '</div>' +
+          (crossFY ? '<p class="help" style="color:#c0392b">⚠ 기간이 회계연도를 넘어갑니다. 기초 잔액은 시작일이 속한 ' + ofy + '년도 기준입니다.</p>' : '') + '</div>' + ilcCard('이 기간', ilcSum(rg.from, rg.to)) +
           '<div class="fin-card"><b>수입 항목별</b><div style="overflow:auto;margin-top:8px">' + accountTable('수입', accIn, '이 기간 수입 기록이 없습니다.') + '</div></div>' +
           '<div class="fin-card"><b>지출 항목별</b><div style="overflow:auto;margin-top:8px">' + accountTable('지출', accEx, '이 기간 지출 기록이 없습니다.') + '</div></div>';
         withPrint(out, '재정보고서', content, rg.label + ' (' + rg.from + ' ~ ' + rg.to + ')');
@@ -1769,7 +1776,7 @@ console.log('[finance.js] v20260701di');
     function ymLabel(m) { return (+m.slice(0, 4)) + '년 ' + (+m.slice(5)) + '월'; }
     function shiftYM(m, n) { var y = +m.slice(0, 4), mo = +m.slice(5) + n; while (mo < 1) { mo += 12; y--; } while (mo > 12) { mo -= 12; y++; } return y + '-' + pad2(mo); }
     function sundaysIn(m) { var y = +m.slice(0, 4), mo = +m.slice(5), a = [], td = today(); for (var d = 1; d <= lastDay(y, mo); d++) { var ds = m + '-' + pad2(d); if (isSunday(ds) && ds <= td) a.push(ds); } return a; }   // 오늘까지 지난 주일만
-    function monthList(m) { return M.vouchers.filter(function (v) { return fmtD(v['일자']).slice(0, 7) === m; }); }
+    function monthList(m) { return mainV().filter(function (v) { return fmtD(v['일자']).slice(0, 7) === m; }); }
     // 한 달 숫자: 수입·지출·전표 수·헌금 드린 분(구역·단체·무기명 빼고)·주일 평균 수입
     function stats(m) {
       var list = monthList(m), s = { inc: 0, exp: 0, n: list.length, givers: 0, sun: sundaysIn(m).length }, gv = {};
@@ -1788,7 +1795,7 @@ console.log('[finance.js] v20260701di');
     panel.innerHTML =
       '<div class="fin-card"><div class="fin-grid" style="align-items:end">' +
       '<div class="form-field"><label>달</label><select id="ms_month">' + fyMonths.map(function (m) { return '<option value="' + m + '"' + (m === defM ? ' selected' : '') + '>' + ymLabel(m) + '</option>'; }).join('') + '</select></div>' +
-      '</div><p class="help" style="margin-top:4px">고른 달의 요약을 지난달·작년 같은 달과 견주어 보고, 아래에서 ' + M.fy + '년도 12달을 항목별로 봅니다. 헌금 드린 분은 구역·단체·무기명을 뺀 사람 수입니다.</p></div>' +
+      '</div><p class="help" style="margin-top:4px">고른 달의 요약을 지난달·작년 같은 달과 견주어 보고, 아래에서 ' + M.fy + '년도 12달을 항목별로 봅니다. 헌금 드린 분은 구역·단체·무기명을 뺀 사람 수입니다. 일천번헌금은 따로 관리하므로 여기에 넣지 않습니다.</p></div>' +
       '<div id="ms_out"></div>';
     var sel = panel.querySelector('#ms_month'), out = panel.querySelector('#ms_out');
     function draw() {
@@ -1843,7 +1850,7 @@ console.log('[finance.js] v20260701di');
         sumRow('주일 평균 수입', ms.map(function (x) { return x.avg; }), '#8a5a00', true) +
         '</tbody></table>';
       function accMatrix(gubun) {
-        var fyList = vouchersFY(), struct = accountRows(gubun, sumByAccount(fyList, gubun));
+        var fyList = mainFY(), struct = accountRows(gubun, sumByAccount(fyList, gubun));
         if (!struct.length) return '<p class="help">' + gubun + ' 기록이 없습니다.</p>';
         var per = fyMonths.map(function (m) { var o = {}; accountRows(gubun, sumByAccount(monthList(m), gubun)).forEach(function (r) { o[r.label] = r.s; }); return o; });
         return '<table class="fin-table">' + head.replace('<th>구분</th>', '<th>' + gubun + ' 항목</th>') + '<tbody>' +
@@ -2337,7 +2344,7 @@ console.log('[finance.js] v20260701di');
       var carry = carryover();
       // 회계연도 마감용 집계
       var incFY = 0, expFY = 0;
-      vouchersFY().forEach(function (x) { if (String(x['구분']) === '수입') incFY += Number(x['금액']) || 0; else expFY += Number(x['금액']) || 0; });
+      mainFY().forEach(function (x) { if (String(x['구분']) === '수입') incFY += Number(x['금액']) || 0; else expFY += Number(x['금액']) || 0; });
       var ending = carry + incFY - expFY;           // 기말 잔액 = 이월금 + 수입 - 지출
       var nextFY = M.fy + 1;
       var closedAt = (M.settings || {})['fy_closed_' + M.fy] || '';
