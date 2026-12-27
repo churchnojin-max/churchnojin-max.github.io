@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ko" class="big-text">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>재정 청구 연습하기 | ○○교회</title>
+  <meta name="robots" content="noindex" />
+  <link rel="manifest" href="manifest.json?v=20260730lib13" />
+  <meta name="theme-color" content="#1A3A2F" />
+  <link rel="icon" href="images/favicon-32.png?v=20260926icon2" />
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png?v=20260926icon2" />
+  <meta name="apple-mobile-web-app-title" content="○○교회" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+KR:wght@400;600;700&family=Cormorant+Garamond:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=20261121pair" />
+  <link rel="stylesheet" href="css/refresh.css?v=20261209lx16" />
+  <style>
+    /* 재정부 청구·결재 (2026-12-01) — 연습판 D:\클코저장소\재정부전산화\재정부_연습판.html 을 실제 자료로 옮김 */
+    .clm{max-width:1100px;--g:#1A3A2F;--gold:#BFA06C;--red:#b3402f;--ok:#2f7a4a;--ln:#e3dfd2;--mut:#6b6b62}
+    .clm-tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:2px solid var(--g);margin:0 0 16px}
+    .clm-tabs button{border:0;background:#eee9da;padding:10px 14px;font:inherit;font-size:1rem;border-radius:8px 8px 0 0;cursor:pointer;color:#333}
+    .clm-tabs button.on{background:var(--g);color:#fff}
+    .clm-tabs .badge{background:var(--red);color:#fff;border-radius:10px;padding:0 7px;font-size:.8rem;margin-left:4px}
+    .clm-card{background:#fff;border:1px solid var(--ln);border-radius:12px;padding:16px;margin-bottom:14px}
+    .clm-card h2{font-size:1.1rem;margin:0 0 10px;color:var(--g);font-family:inherit}
+    .clm table{width:100%;border-collapse:collapse;font-size:.95rem}
+    .clm th,.clm td{border-bottom:1px solid var(--ln);padding:7px 6px;text-align:left;vertical-align:middle}
+    .clm th{background:#f6f3e9;font-weight:600}
+    .clm td.num,.clm th.num{text-align:right;font-variant-numeric:tabular-nums}
+    .clm input,.clm select,.clm textarea{font:inherit;font-size:1rem;padding:7px 9px;border:1px solid #bbb;border-radius:7px;max-width:100%}
+    .clm input.amt{width:130px;text-align:right}
+    .clm .b{background:var(--g);color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;font-size:1rem;cursor:pointer}
+    .clm .b.gold{background:var(--gold)} .clm .b.red{background:var(--red)} .clm .b.line{background:#fff;color:var(--g);border:1px solid var(--g)}
+    .clm .b.sm{padding:4px 10px;font-size:.88rem}
+    .clm .b:disabled{opacity:.45;cursor:default}
+    .clm .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+    .clm .mut{color:var(--mut);font-size:.9rem}
+    .clm .warn{color:var(--red);font-weight:600}
+    .clm .okc{color:var(--ok);font-weight:600}
+    .clm .tot{font-size:1.35rem;font-weight:700;color:var(--g)}
+    .clm .thumb{width:58px;height:58px;object-fit:cover;border-radius:6px;border:1px solid var(--ln);cursor:zoom-in;background:#f3f3f3}
+    .clm .st{display:inline-block;padding:2px 9px;border-radius:12px;font-size:.82rem;color:#fff}
+    .clm .st.s1{background:#8a7a4a}.clm .st.s2{background:#3d6d8a}.clm .st.s3{background:#6a4a8a}.clm .st.s4{background:var(--ok)}.clm .st.s9{background:var(--red)}
+    .clm .steps{display:flex;gap:6px;flex-wrap:wrap;font-size:.82rem;margin-top:6px}
+    .clm .steps span{padding:2px 8px;border-radius:10px;background:#eee}
+    .clm .steps span.done{background:#d7ead9;color:#1d5a30}
+    .clm .bar{display:inline-block;width:110px;height:13px;background:#eee;border-radius:7px;overflow:hidden;vertical-align:middle}
+    .clm .bar i{display:block;height:100%;background:var(--g)} .clm .bar i.over{background:var(--red)} .clm .bar i.hi{background:var(--gold)}
+    .clm .drop{border:2px dashed var(--gold);border-radius:10px;padding:22px;text-align:center;background:#fffdf6;cursor:pointer}
+    .clm .sig{height:34px;vertical-align:middle;background:#fff}
+    .clm .ln{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--ln)}
+    .clm .ln .f{display:flex;flex-direction:column;gap:2px;font-size:.82rem;color:var(--mut)}
+    .clm .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+    .clm .kpi div{background:#fff;border:1px solid var(--ln);border-radius:10px;padding:12px}
+    .clm .kpi b{display:block;font-size:1.3rem;color:var(--g)}
+    .clm .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+    .clm .test{background:#fff3cd;color:#6a4b00;border-radius:8px;padding:8px 12px;font-size:.9rem;margin-bottom:12px}
+    .clm-modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:9999}
+    .clm-modal .box{background:#fff;border-radius:12px;padding:18px;max-width:94vw;max-height:92vh;overflow:auto}
+    .clm-modal canvas{border:1px solid #999;border-radius:6px;touch-action:none;background:#fff;display:block}
+    @media (max-width:640px){.clm-card{padding:12px}.clm th,.clm td{padding:5px 3px}.clm .clm-tabs button{padding:8px 10px;font-size:.92rem}}
+
+.clm{font-variant-ligatures:none}
+.clm .nav #whyNot{order:3;flex-basis:100%;text-align:right}
+.clm .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px;margin:8px 0 18px}
+.clm .pick button{font:inherit;font-size:1.08rem;font-weight:600;padding:14px 10px;border:2px solid var(--ln);border-radius:12px;background:#fff;color:#222;cursor:pointer;word-break:keep-all}
+.clm .pick button small{display:block;font-weight:400;font-size:.85rem;color:var(--mut);margin-top:3px}
+.clm .pick button.on{border-color:var(--g);background:var(--g);color:#fff}.clm .pick button.on small{color:#dfe8e2}
+.clm .ask{font-weight:600;margin-top:6px}
+.clm .chosen{background:#f6f3e9;border-radius:9px;padding:10px 13px;margin:6px 0 12px}
+.clm .wiz{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.clm .wiz span{background:#eee9da;border-radius:9px;padding:8px 6px;text-align:center;font-size:.92rem;color:#6b6b62;word-break:keep-all}
+.clm .wiz i{font-style:normal;display:block;font-weight:700;font-size:1.05rem}
+.clm .wiz .now{background:var(--g);color:#fff;font-weight:600}.clm .wiz .done{background:#d7ead9;color:#1d5a30}
+.clm label.big{display:block;font-weight:600;margin:12px 0}.clm label.big input,.clm label.big textarea{display:block;width:100%;box-sizing:border-box;margin-top:5px;font-size:1.1rem;padding:11px}
+.clm .nav{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-top:18px;border-top:1px solid var(--ln);padding-top:14px}
+.clm .nav .b{font-size:1.1rem;padding:12px 22px}
+.clm table.sum th{width:92px;white-space:nowrap}
+.clm .flow{list-style:none;padding:0;margin:12px 0}.clm .flow li{border-left:5px solid #ddd;padding:7px 14px;margin:6px 0}.clm .flow span{display:block;color:var(--mut);font-size:.95rem}
+.clm .flow .done{border-color:var(--ok)}.clm .flow .now{border-color:var(--gold);background:#fffdf6}
+.clm .turn{background:#fff3cd;border-radius:8px;padding:9px 13px;margin-top:10px}
+#clmRoot{scroll-margin-top:92px}
+#prGuide{background:#fff;border:2px solid #BFA06C;border-radius:12px;margin-bottom:16px;font-variant-ligatures:none}
+#prGuide summary{cursor:pointer;padding:14px 16px;font-weight:700;font-size:1.1rem;color:#1A3A2F}
+#prGuide .gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:22px 18px;padding:6px 16px 18px}
+#prGuide .gs b{display:flex;align-items:center;gap:8px;font-size:1.08rem;color:#1A3A2F}#prGuide .gs i{flex:0 0 32px;height:32px;border-radius:50%;background:#E4572E;color:#fff;font-style:normal;display:inline-flex;align-items:center;justify-content:center}
+#prGuide .gs p{margin:5px 0 8px;font-size:1rem;line-height:1.5;word-break:keep-all}#prGuide .gs img{display:block;width:100%;max-width:300px;height:auto;border:4px solid #2b2b2b;border-radius:18px}
+#prGuide .gx{margin:0 16px 16px}
+  </style>
+</head>
+<body>
+
+  <section class="page-hero">
+    <p class="ph-eyebrow">FINANCE</p>
+    <h1>재정 청구 연습하기</h1>
+    <p>실제로 청구되지 않으니 마음 놓고 눌러 보세요</p>
+  </section>
+
+  <section class="block">
+    <div class="container clm">
+      <details id="prGuide" hidden><summary>📖 따라 하는 안내서 보기 (눌러서 펼치기)</summary><div class="gl"><div class="gs"><b><i>1</i>홈페이지에 로그인</b><p>nojin.kr 을 열고 오른쪽 위 <strong>줄 세 개(메뉴)</strong>를 누른 뒤 「로그인」을 누릅니다.</p><img src="images/guide-claims/1.webp?v=1" alt="홈페이지에 로그인 화면" loading="lazy" width="390" height="700"></div><div class="gs"><b><i>2</i>연습하기로 들어가기</b><p>메뉴를 다시 열어 「교회행정」 옆 <strong>∨</strong> 표를 누르고 「재정 청구 연습하기」를 누릅니다.</p><img src="images/guide-claims/2.webp?v=1" alt="연습하기로 들어가기 화면" loading="lazy" width="390" height="700"></div><div class="gs"><b><i>3</i>위원회 고르기</b><p>돈을 쓴 <strong>위원회</strong>를 누릅니다.</p><img src="images/guide-claims/3.webp?v=1" alt="위원회 고르기 화면" loading="lazy" width="390" height="700"></div><div class="gs"><b><i>4</i>부서와 항목 고르기</b><p><strong>부서</strong>와 <strong>예산 항목</strong>을 누르고 「다음」을 누릅니다.</p><img src="images/guide-claims/4.webp?v=1" alt="부서와 항목 고르기 화면" loading="lazy" width="390" height="700"></div><div class="gs"><b><i>5</i>사용처와 받을 계좌</b><p>「연습용 글 채우기」를 누르거나 직접 적고 「다음」을 누릅니다.</p><img src="images/guide-claims/5.webp?v=1" alt="사용처와 받을 계좌 화면" loading="lazy" width="390" height="700"></div><div class="gs"><b><i>6</i>영수증 사진 올리기</b><p>「연습용 영수증 넣기」를 누르고 <strong>금액이 맞는지</strong> 봅니다. 그다음 「다음」을 누릅니다.</p><img src="images/guide-claims/6.webp?v=1" alt="영수증 사진 올리기 화면" loading="lazy" width="390" height="700"></div><div class="gs"><b><i>7</i>확인하고 청구하기</b><p>적은 내용을 한 번 더 보고 「청구하기」를 누릅니다.</p><img src="images/guide-claims/7.webp?v=1" alt="확인하고 청구하기 화면" loading="lazy" width="390" height="700"></div><div class="gs"><b><i>8</i>연습 끝</b><p>이 화면이 나오면 다 하신 것입니다. 진짜 청구라면 이때 <strong>재정부로 넘어갑니다.</strong></p><img src="images/guide-claims/8.webp?v=1" alt="연습 끝 화면" loading="lazy" width="390" height="700"></div></div><button type="button" class="b gx" id="prGuideClose">안내서 접고 연습 시작하기</button></details><div id="clmRoot"><p class="qt-loading">권한 확인 중입니다…</p></div>
+    </div>
+  </section>
+
+  <script src="js/church.js?v=20260926denom"></script>
+  <script src="js/brand.js?v=1"></script>
+  <script src="js/config.js?v=20261120lib"></script>
+  <script src="js/layout.js?v=20261227prac"></script>
+  <script src="js/bulletins.js?v=20261005member"></script>
+  <script src="js/main.js?v=20261126word"></script>
+  <script src="js/finance-api.js?v=20261010cap"></script>
+  <script src="js/claims-practice.js?v=20261227a"></script>
+</body>
+</html>

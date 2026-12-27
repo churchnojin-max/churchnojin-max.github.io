@@ -64,6 +64,8 @@
       // 재정부 청구·결재(2026-12-01): 영수증 청구→재정부 확인→담임목사 결재→지급, 헌금 계수. 앞의 "!" = 관리자라도 이 권한이 있어야만 보임
       // (지금은 목사님만 — supabase/fin_claims_20261201.sql 의 fin_can_claim()·fin_is_staff())
       { href: "claims.html", label: "재정부 청구·결재", perm: "!canClaims|finStaff" },
+      // 재정 청구 연습하기(2026-12-27): 위원장들이 먼저 연습. 권한은 my_perms().practice (supabase/fin_practice_20261227.sql), 서버에 아무것도 안 보냄
+      { href: "claims-practice.html", label: "재정 청구 연습하기", perm: "!practice" },
       // 영수증 올리기(2026-12-19): 휴대폰으로 찍어 올리면 목사님 몫은 사무실 PC 목회 작업실 「영수증 청구」로(receipt.html · js/receipt.js)
       { href: "receipt.html", label: "영수증 올리기", perm: "!canClaims" },
     ] },
@@ -864,6 +866,11 @@
       if (wm) wm.hidden = !any;
       const na = document.getElementById("navAdmin");       // 휴대폰 햄버거 메뉴 속 교회행정
       if (na) na.style.display = any ? "" : "none";
+      // 재정관리 권한이 없는 분이 「교회행정」 글자를 누르면, 못 여는 재정관리 대신 볼 수 있는 첫 화면으로 간다
+      if (na && any) {
+        const top = na.querySelector("a"), subs = [...na.querySelectorAll("[data-perm]")].filter((a) => !a.hidden);
+        if (top && subs.length && !subs.some((a) => a.getAttribute("href") === top.getAttribute("href"))) top.setAttribute("href", subs[0].getAttribute("href"));
+      }
     }
     // 교회행정 버튼: 마우스를 올리면 열리고(css), 눌러도 열리고 닫힌다(터치 화면·키보드)
     (function () {
