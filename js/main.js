@@ -343,6 +343,8 @@ if (sermonDeck) {
       window.SiteSettings.committees()
         .then((data) => {
           const months = data && data.months;
+          // 2027년부터 주일 오후는 '소요리문답 교육'(2026-12-28 목사님). 자료의 이름은 주보 프로그램이 읽어 가므로 그대로 두고 보이는 이름만 바꾼다
+          (months || []).forEach((m) => { if (String(m.month) >= "2027-01") (m.weeks || []).forEach((w) => (w.roles || []).forEach((r) => { if (r.role === "오후예배 대표기도") r.role = "소요리문답 교육 대표기도"; })); });
           if (months && months.length) { const p = pickForDisplay(months); renderCommittee(p.monthItem, p.highlightIndex); }
           else if (hardcoded) { const p = pickForDisplay(hardcoded); renderCommittee(p.monthItem, p.highlightIndex); }
         })

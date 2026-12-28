@@ -18,8 +18,8 @@ CHURCH.mapEmbed = 'https://maps.google.com/maps?q=' + encodeURIComponent(CHURCH.
 export const FIRST_VISIT = { name: '주일 낮 예배', time: '오전 11시' };
 // note(강해 이름)는 시리즈가 바뀌면 고친다
 export const WORSHIP = [
-  { day: '주일예배', rows: [['낮 예배', '오전 11:00'], ['오후 예배', '오후 2:00']], first: true },
-  { day: '다음세대예배', rows: [['주일 오후', '오후 1:00']], note: '유·초등부 · 중고등부 · 청년부' },
+  { day: '주일예배', rows: [['낮 예배', '오전 11:00'], ['주일 소요리문답 교육', '오후 2:00']], first: true },
+  { day: '다음세대예배', rows: [['주일 오전', '오전 11:00']], note: '유·초등부 · 중고등부 · 청년부' },
   { day: '수요기도회', rows: [['저녁 예배', '오후 8:00']], note: '에베소서 강해' },
-  { day: '새벽기도회', rows: [['화 · 금 · 토요일', '새벽 5:30']], note: '2027년 1월부터 · 사사기 강해' },
+  { day: '새벽기도회', rows: [['화 · 금 · 토요일', '새벽 5:30']], note: '사사기 강해' },
 ];

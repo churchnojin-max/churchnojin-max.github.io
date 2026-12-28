@@ -23,7 +23,8 @@
   const PKEY = "missions_private";
   let PRIV = { cards: [], items: {} };
   let isOwner = false;
-  const isPriv = (id) => !!PRIV.items[id] || PRIV.cards.some((c) => c.id === id);
+  // 이미 공개한 분(js/missions-data.js 에 있음)은 비공개 칸에 옛 자료가 남아 있어도 공개 자료를 쓴다(2026-12-28)
+  const isPriv = (id) => !(window.MISSIONS_BUILTIN || {})[id] && (!!PRIV.items[id] || PRIV.cards.some((c) => c.id === id));
   const getItem = (id) => (isPriv(id) ? PRIV.items[id] : DATA.items[id]) || {};
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const nl2br = (s) => esc(s).replace(/\n/g, "<br />");

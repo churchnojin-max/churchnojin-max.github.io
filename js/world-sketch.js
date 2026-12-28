@@ -109,19 +109,18 @@
   const CW = 17, CH = 6, X0 = -7;
   const CARD = {
     turkiye:        { at: "turkiye",     xy: [9.5, 0.6] },
-    kenya:          { at: "kenya",       xy: [-6.6, 23.2] },
-    srilanka:       { at: "srilanka",    xy: [22.3, 24.6] },
     eunmok:         { at: "korea",       xy: [52, 4.0] },
     cosmos:         { at: "korea",       xy: [52, 10.7] },
-    philippines:    { at: "philippines", xy: [52, 17.4] },
-    cambodia:       { at: "cambodia",    xy: [52, 24.1] },
-    thailand:       { at: "thailand",    xy: [52, 30.8] },
-    "thai-student": { at: "thailand",    xy: [69.7, 30.8], after: "thailand" },
+    "cambodia-jy":  { at: "cambodia",    xy: [52, 17.4] },
+    "l-ys":         { xy: [52, 24.1] },   // at 없음: 지도에 자리를 표시하지 않는다(안전)
   };
   function worldMap() {
     const stage = document.querySelector("[data-world-map]");
     if (!stage || !D) return;
-    const W = D.world, H = W.h, P = D.places;
+    const W = D.world, H = W.h, P = {};
+    // 카드가 있는 곳만 점과 선을 그린다(2026-12-28)
+    stage.querySelectorAll(".mission-card[data-mission]").forEach((c) => { const q = CARD[c.dataset.mission]; if (q && q.at) P[q.at] = D.places[q.at]; });
+    P.korea = D.places.korea;
     seed = 4107;
     const land = [], shade = [], arcs = [], leads = [];
     const tx = (x) => 0.15 + ((x - X0) / (100 - X0)) * 1.7;
@@ -153,6 +152,7 @@
       c.style.setProperty("--y", cf.xy[1]);
       c.classList.add("on-map");
       if (c.hasAttribute("data-private")) return; // 비공개 카드(목사님만 보기)는 지도 선을 긋지 않는다 — js/missions.js
+      if (!cf.at) return;
       const x = cf.xy[0], y = cf.xy[1], cy = y + CH / 2;
       let a, b;
       if (cf.after) { const o = CARD[cf.after].xy; a = [o[0] + CW, cy]; b = [x, cy]; }
