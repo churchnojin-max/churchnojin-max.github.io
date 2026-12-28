@@ -52,6 +52,14 @@ window.MISSIONS_BUILTIN = {
       {
         "url": "images/missions/cambodia-jy/2026-08.jpg",
         "caption": "예배당에 모인 성도들"
+      },
+      {
+        "url": "images/missions/cambodia-jy/2026-09.jpg",
+        "caption": "정용희·김정숙 선교사님 가족"
+      },
+      {
+        "url": "images/missions/cambodia-jy/2026-10.jpg",
+        "caption": "자녀 졸업식에서"
       }
     ],
     "reports": [
@@ -63,6 +71,14 @@ window.MISSIONS_BUILTIN = {
         "photos": []
       }
     ]
+  },
+  "l-ys": {
+    "photo": {
+      "url": "images/missions/l-ys/portrait.jpg"
+    },
+    "intro": "",
+    "photos": [],
+    "reports": []
   },
   "turkiye": {
     "photo": {

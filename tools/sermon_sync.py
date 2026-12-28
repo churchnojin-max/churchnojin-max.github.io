@@ -54,6 +54,8 @@ SERVICES = {
     "수요 설교": "수요기도회",
     "새벽 설교": "새벽기도",
 }
+# 2027년부터 주일 오후예배의 새 이름(2026-12-28 목사님). 지난 설교는 그대로 둔다
+PM_NEW, PM_NEW_FROM = "소요리문답 교육", dt.date(2027, 1, 1)
 APPDATA = Path(os.environ.get("APPDATA", str(Path.home())))
 DATA_DIR = APPDATA / "nojin" / "sermon_sync"
 KEY_FILE = APPDATA / "nojin" / "supabase_service.key"
@@ -754,8 +756,9 @@ def build_entries(groups):
                     problems.append(f"{folder}/{text_src.name}" + (f" {pt.get('part')}회차" if pt.get("part") else "") +
                                     f": 날짜={pt.get('date')} 제목={pt.get('title')} 본문={pt.get('scripture')} ← 빠진 것이 있어 올리지 않음")
                     continue
-                key = f"{service}|{pt['date']:%Y-%m-%d}"
-                e = dict(service=service, date=pt["date"], title=pt["title"], scripture_raw=pt["scripture"],
+                svc = PM_NEW if service == "주일 오후예배" and pt["date"] >= PM_NEW_FROM else service
+                key = f"{svc}|{pt['date']:%Y-%m-%d}"
+                e = dict(service=svc, date=pt["date"], title=pt["title"], scripture_raw=pt["scripture"],
                          lines=pt.get("lines", lines), body_start=pt["body_start"], paths=paths, text_src=text_src,
                          mtime=newest, part=pt.get("part"), folder=folder, is_pdf=text_src.suffix.lower() == ".pdf")
                 if key in entries and entries[key]["mtime"] >= newest:
@@ -897,7 +900,7 @@ def _main(a, lock):
                 continue
             pdf = ensure_pdf(e["paths"], allow_convert=not a.no_pdf)
             d = e["date"].strftime("%Y-%m-%d")
-            svc_slug = {"주일 낮 예배": "sun-am", "주일 오후예배": "sun-pm", "수요기도회": "wed", "새벽기도": "dawn"}[e["service"]]
+            svc_slug = {"주일 낮 예배": "sun-am", "주일 오후예배": "sun-pm", PM_NEW: "sun-pm", "수요기도회": "wed", "새벽기도": "dawn"}[e["service"]]
             file_url = None
             if pdf:
                 file_url = store.upload(pdf, f"sermons/{d}_{svc_slug}.{pdf.suffix.lower().lstrip('.')}")

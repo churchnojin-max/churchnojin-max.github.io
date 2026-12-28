@@ -68,7 +68,7 @@ def date_of(vid, service=""):
         d = datetime.fromisoformat(m.group(1).replace("Z", "+00:00")).astimezone(KST).date()
     except ValueError:
         return ""
-    if "주일" in service and d.weekday() != 6:          # 주일 예배 영상을 다른 날 올렸으면 그 앞 주일로
+    if ("주일" in service or "소요리" in service) and d.weekday() != 6:          # 주일 예배 영상을 다른 날 올렸으면 그 앞 주일로
         d = d - timedelta(days=(d.weekday() + 1) % 7)
     return d.isoformat()
 
@@ -120,9 +120,11 @@ def main():
             # 영상 페이지를 못 읽었으면(유튜브가 서버 접속을 막는 때) 처음 발견한 날로 — 주일 예배는 그 앞 주일로.
             # GitHub 가 주일에는 30분마다 돌아서, 주일에 올라온 영상은 그날 바로 발견된다.
             today = datetime.now(KST).date()
-            if "주일" in parts["service"]:
+            if "주일" in parts["service"] or "소요리" in parts["service"]:
                 today = today - timedelta(days=(today.weekday() + 1) % 7)
             d = today.isoformat()
+        if d >= "2027-01-01" and parts["service"].replace(" ", "") == "주일오후예배":   # 2027년부터 새 이름(2026-12-28 목사님)
+            parts["service"] = "소요리문답 교육"
         recent.append(dict(id=vid, full=t, date=d, **parts))
         if len(recent) >= 6:
             break
