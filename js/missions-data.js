@@ -73,6 +73,7 @@ window.MISSIONS_BUILTIN = {
     ]
   },
   "l-ys": {
+    "ownerMore": true,
     "photo": {
       "url": "images/missions/l-ys/portrait.jpg"
     },

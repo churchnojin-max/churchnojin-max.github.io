@@ -24,7 +24,9 @@
   let PRIV = { cards: [], items: {} };
   let isOwner = false;
   // 이미 공개한 분(js/missions-data.js 에 있음)은 비공개 칸에 옛 자료가 남아 있어도 공개 자료를 쓴다(2026-12-28)
-  const isPriv = (id) => !(window.MISSIONS_BUILTIN || {})[id] && (!!PRIV.items[id] || PRIV.cards.some((c) => c.id === id));
+  //   다만 자료에 ownerMore 가 있으면 카드는 하나로 두고, 목사님께는 같은 id 의 비공개 자료를 보인다(2026-12-29)
+  const builtinOf = (id) => (window.MISSIONS_BUILTIN || {})[id];
+  const isPriv = (id) => (!builtinOf(id) || !!(builtinOf(id).ownerMore && PRIV.items[id])) && (!!PRIV.items[id] || PRIV.cards.some((c) => c.id === id));
   const getItem = (id) => (isPriv(id) ? PRIV.items[id] : DATA.items[id]) || {};
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const nl2br = (s) => esc(s).replace(/\n/g, "<br />");
@@ -257,7 +259,7 @@
       <div class="ms-top">
         <div class="ms-hero${it.photo && it.photo.url ? "" : " is-empty"}">${it.photo && it.photo.url ? `<img src="${esc(it.photo.url)}" alt="${esc(name)}" />` : GLOBE}</div>
         <div class="ms-who">
-          <span class="ms-country">${esc(country)}${card.hasAttribute("data-private") ? ' <em class="ms-lock">🔒 목사님만 보기</em>' : ""}</span>
+          <span class="ms-country">${esc(country)}${card.hasAttribute("data-private") ? ' <em class="ms-lock">🔒 목사님만 보기</em>' : isPriv(curId) ? ' <em class="ms-lock">🔒 이름·얼굴만 공개</em>' : ""}</span>
           <h3 class="ms-name">${esc(name)}</h3>
           ${ed ? `<label class="ms-btn ms-btn-sm">대표 사진 ${it.photo ? "바꾸기" : "넣기"}<input type="file" accept="image/*" data-act="photo" hidden /></label>` : ""}
           ${canPlain ? `<button type="button" class="ms-btn ms-btn-line ms-btn-sm" data-act="plain">${plain ? "원래 글로 보기" : "🔓 한글로 풀어 보기"}</button>` : ""}
