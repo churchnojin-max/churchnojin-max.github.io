@@ -2,7 +2,7 @@
  * 오늘의 큐티(아멘 체크)·이번주 설교·주보·진행중인 교육·헌금·가계도·QT 진행표
  * 콘솔: [dashboard.js] v20260701da
  */
-console.log('[dashboard.js] v20260705qtfallback');
+console.log('[dashboard.js] v20261229new');
 
 (function () {
   var root = document.getElementById('dashRoot');
@@ -105,208 +105,321 @@ console.log('[dashboard.js] v20260705qtfallback');
     }).catch(function (e) { showLocked('오류가 발생했습니다', e.message); });
   }
 
-  function renderDashboard(me) {
-    var grp = 'font-family:"Noto Serif KR",serif;font-size:1.05rem;font-weight:700;color:var(--accent,#1A3A2F);margin:32px 0 16px;padding-bottom:8px;border-bottom:2px solid var(--accent,#1A3A2F);';
-    root.innerHTML =
-      '<div class="form-card" style="margin-bottom:22px;padding:16px 18px;">' +
-      '<h2 id="dashWelcome" style="margin:0;font-size:1.15rem;color:var(--accent,#1A3A2F);">' + esc(me.memberName || '') + '님, 환영합니다 🙏</h2>' +
-      '</div>' +
-      // 관리자에게만 보이는 승인 대기 — 가입만 하고 아직 정회원이 아닌 분들
-      '<div id="pendingApproval" style="margin-bottom:22px;"></div>' +
-      // 나를 추천인으로 적은 특별 승인 신청 — 보증(2026-10-08)
-      '<div id="referrerRequests" style="margin-bottom:22px;"></div>' +
-      // 최고 운영자(목사님)에게만 — 성도가 보낸 메시지
-      '<div id="ownerMessages" style="margin-bottom:22px;"></div>' +
-      // 교회 서류 보관함 — 최고 운영자와 그가 지정한 분만 (2026-11-26)
-      '<div id="churchDocs" style="margin-bottom:22px;"></div>' +
-      // 최고 운영자(목사님)에게만 — 교회 서류 발급 신청 승인 (2026-12-12)
-      '<div id="docReqOwner" style="margin-bottom:22px;scroll-margin-top:90px;"></div>' +
-      '<div id="dashScores"></div>' +
-      '<h2 style="' + grp + 'margin-top:6px;">🕊 나의 신앙생활</h2>' +
-      '<div id="dashQt" style="margin-bottom:22px;"></div>' +
-      '<div id="bibleRead" style="margin-bottom:22px;"></div>' +
-      '<div id="qtProgress" style="margin-bottom:22px;"></div>' +
-      '<div id="myEdu" style="margin-bottom:22px;"></div>' +
-      '<h2 style="' + grp + '">💒 나의 교회생활</h2>' +
-      '<div class="form-card" style="margin-bottom:22px;padding:16px 18px;"><h3 style="margin:0 0 10px;font-size:1rem;color:var(--accent,#1A3A2F);">💝 헌금</h3><div id="offeringList"><p class="qt-loading">불러오는 중…</p></div></div>' +
-      '<div id="myDocs" style="margin-bottom:22px;"></div>' +
-      // 교회 서류(고유번호증·소속증명서) 발급 신청 — 정회원 (2026-12-12)
-      '<div id="docReq" style="margin-bottom:22px;scroll-margin-top:90px;"></div>' +
-      '<div id="myGyojeok" style="margin-bottom:22px;scroll-margin-top:90px;"></div>' +
-      '<div id="familyTree" style="margin-bottom:22px;"></div>' +
-      '<p style="text-align:center;margin-top:14px;"><a class="btn btn-line" href="index.html#qt">이번 주 말씀·주보는 홈에서 보기 →</a></p>';
-    loadPendingApproval();
-    loadReferrerRequests();
-    loadScoreButton();
-    loadWelcomeName(me);
-    loadTodayQt(me);
-    loadBibleReading(me);
-    loadQtProgress(me);
-    loadMyEdu(me);
-    loadOfferings(me);
-    loadMyDocs(me);
-    loadFamily(me);
-    loadMyGyojeok();
-    loadOwnerMessages();
-    loadChurchDocs();
-    loadDocReq();
-    loadDocReqOwner();
+  /* ================= 화면 틀 (2026-12-29 목사님 승인 시안) =================
+     목사님: 확인할 일(모든 신청 한곳) + 나의 교회생활 + 바로가기. 신앙생활·큐티는 없음.
+     성도: 오늘의 신앙생활 + 나의 교회생활. 헌금 총액은 펼쳤을 때만 보인다(접힌 줄에는 적지 않는다).
+     교회 서류 보관함은 교회행정 메뉴의 church-docs.html 로 옮겼다. */
+  var OWNER = false, ME = null;
+  function honor(n) { n = String(n == null ? '' : n).trim() || '이름 없음'; return /님$/.test(n) ? n : n + '님'; }
+  function row(id, title, sub, inner) {
+    return '<details class="dn-row" id="row_' + id + '"><summary><span><b>' + title + '</b><small>' + sub + '</small></span><span class="dn-v" id="v_' + id + '"></span></summary><div class="dn-body">' + inner + '</div></details>';
+  }
+  function setV(id, text, hot) { var e = document.getElementById('v_' + id); if (e) { e.textContent = text || ''; e.className = 'dn-v' + (hot ? ' hot' : ''); } }
+  var sayT;
+  function say(t) {
+    var e = document.getElementById('dnToast');
+    if (!e) { e = document.createElement('div'); e.id = 'dnToast'; e.className = 'dn-toast'; e.setAttribute('role', 'status'); document.body.appendChild(e); }
+    e.textContent = t; e.hidden = false; clearTimeout(sayT); sayT = setTimeout(function () { e.hidden = true; }, 3200);
+  }
+  function openMsg(kind, text) {
+    if (window.SiteMessage) window.SiteMessage.open({ kind: kind, text: text });
+    else alert('아직 준비 중입니다. 잠시 뒤 다시 눌러 주세요.');
+  }
+  // 주소 뒤의 #docReqOwner 같은 자리로 바로 들어오면 접힌 줄을 펼쳐서 보여 준다(텔레그램 단추·로그인 창이 이 주소를 쓴다)
+  function openHash() {
+    var id = location.hash.slice(1); if (!id) return;
+    var e = document.getElementById(id); if (!e || !root.contains(e)) return;
+    for (var d = e.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+    setTimeout(function () { (e.closest('.dn-row') || e).scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 250);
+  }
+  window.addEventListener('hashchange', openHash);
+  function wait() { return '<p class="qt-loading">불러오는 중…</p>'; }
+  function setHero(t) { var h = document.querySelector('.page-hero h1'); if (h) h.textContent = t; }
+  function setToday() {
+    var d = new Date(), p = document.getElementById('dashDate');
+    if (p) p.textContent = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + '일월화수목금토'.charAt(d.getDay()) + '요일';
   }
 
-  /* ================= 악보집 단추 (2026-10-07 목사님 요청) =================
-     '악보' 권한을 받은 분(교적관리 ▸ 권한 관리 ▸ 악보, 최고 운영자는 늘)에게만 보인다.
-     권한이 없으면 아무것도 그리지 않는다 — 이런 화면이 있는 줄도 모르게(목사님 말씀: "괜히 궁금해해서 달라고 할 수 있으니"). */
+  function renderDashboard(me) {
+    ME = me; setToday();
+    drq('am_owner').catch(function () { return false; }).then(function (ok) { OWNER = ok === true; if (OWNER) renderOwner(me); else renderMember(me); openHash(); });
+  }
+  function docReqRow(title, sub) { return row('docreq', title, sub, '<div id="docReq">' + wait() + '</div>'); }
+  function lifeRows() {
+    return row('offer', '나의 헌금 내역', '눌러서 펼치면 보입니다', '<div id="offeringList">' + wait() + '</div>') +
+      row('docs', '내가 발급받은 문서', '증명서와 영수증', '<div id="docTake"></div><div id="myDocs"></div>');
+  }
+  function infoRow() { return row('info', '내 개인 정보', '교적에 적힌 내용과 우리 가족', '<div id="myGyojeok">' + wait() + '</div><div id="familyTree"></div>'); }
+
+  function renderOwner(me) {
+    setHero('목사님, 확인하실 일을 살펴보고 있습니다');
+    root.innerHTML = '<div class="dn"><div class="dn-col"><section id="pendingApproval"><h2>확인할 일 <span class="dn-n" id="todoN" hidden></span></h2><div id="todoBox"><div class="dn-panel">' + wait() + '</div></div></section></div>' +
+      '<div class="dn-col"><section><h2>나의 교회생활</h2><div class="dn-panel">' +
+      row('msg', '받은 메시지', '성도님들이 보낸 글', '<div id="ownerMessages">' + wait() + '</div>') +
+      row('docown', '서류 발급 신청', '성도님들이 신청한 교회 서류', '<div id="docReqOwner">' + wait() + '</div><details class="dn-sub"><summary>내 이름으로 서류 신청하기</summary><div id="docReq"></div><div id="myReqs"></div></details>') +
+      row('hist', '신청 내역', '가입, 교육, 재정까지 처리한 기록', '<div id="histBox">' + wait() + '</div>') +
+      lifeRows() + infoRow() + '</div></section>' +
+      '<section><h2>바로가기</h2><nav class="dn-go"><span id="dashScores"></span><a href="gyojeok.html">교적 관리</a><a href="treasury.html">재정부</a><a href="affairs.html">교회 행정</a></nav></section></div></div>';
+    refreshOwner(); loadScoreButton(); loadOfferings(me); loadMyDocs(me); loadDocReq(); loadMyGyojeok(); loadFamily(me);
+  }
+  function refreshOwner() { loadTodo(); loadOwnerMessages(); loadDocReqOwner(); }
+
+  function renderMember(me) {
+    setHero(me.memberName ? honor(me.memberName) + ', 평안하신지요' : '평안하신지요');
+    root.innerHTML = '<div class="dn"><div class="dn-col">' +
+      // 관리자(최고 운영자 아님)에게만 채워지는 승인 대기
+      '<section id="pendingApproval" hidden><h2>확인할 일 <span class="dn-n" id="todoN" hidden></span></h2><div id="todoBox"></div></section>' +
+      '<section id="referrerRequests" hidden></section>' +
+      '<section><h2>오늘의 신앙생활</h2><div id="dashQt"></div></section>' +
+      '<section><h2>성경읽기</h2><div class="dn-panel dn-pad" id="bibleRead"></div></section>' +
+      '<section><div class="dn-panel">' + row('qtprog', '큐티 진행표', '성경 66권 가운데 묵상한 책', '<div id="qtProgress"></div>') +
+      row('edu', '교육', '소요리문답 신청과 진행 중인 교육', '<div id="eduApply"></div><div id="myEdu"></div>') + '</div></section></div>' +
+      '<div class="dn-col"><section><h2>나의 교회생활</h2><div class="dn-panel">' +
+      row('mymsg', '메시지', '목사님께 보낸 글과 확인', '<div id="myMsgs">' + wait() + '</div>') +
+      row('myreq', '나의 신청 내역', '신청한 일이 어디까지 갔는지', '<div id="myReqs">' + wait() + '</div>') +
+      lifeRows() + docReqRow('교회 서류 발급 신청', '소속증명서, 고유번호증') + infoRow() + '</div></section>' +
+      '<section id="dashScoresSec" hidden><h2>바로가기</h2><nav class="dn-go"><span id="dashScores"></span></nav></section>' +
+      '<p class="dn-foot"><a href="index.html#qt">이번 주 말씀과 주보는 첫 화면에서 보기</a></p></div></div>';
+    loadTodo(); loadReferrerRequests(); loadScoreButton(); loadWelcomeName(me); loadTodayQt(me); loadBibleReading(me); loadQtProgress(me); loadEduApply(); loadMyEdu(me);
+    loadMyMsgs(); loadOfferings(me); loadMyDocs(me); loadDocReq(); loadFamily(me); loadMyGyojeok();
+  }
+
+  /* 악보집 단추 (2026-10-07 목사님 요청): '악보' 권한을 받은 분께만. 권한이 없으면 아무것도 그리지 않는다. */
   function loadScoreButton() {
-    var box = document.getElementById('dashScores');
-    var url = window.SUPABASE_URL, ak = window.SUPABASE_ANON_KEY, tok = window.WPF && WPF.token();
-    if (!box || !url || !ak || !tok) return;
-    fetch(url.replace(/\/$/, '') + '/rest/v1/rpc/can_score', {
-      method: 'POST', headers: { apikey: ak, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: '{}'
-    }).then(function (r) { return r.ok ? r.json() : false; }).then(function (ok) {
+    drq('can_score').then(function (ok) {
       if (ok !== true) return;
-      box.innerHTML = '<a class="dash-scores" href="scores.html">' +
-        '<span class="ds-ic" aria-hidden="true">🎼</span>' +
-        '<span class="ds-t"><b>악보집</b><small>새찬송가 645장 · 모두의 찬양 684곡</small></span>' +
-        '<span class="ds-go" aria-hidden="true">›</span></a>';
+      var b = document.getElementById('dashScores'), s = document.getElementById('dashScoresSec');
+      if (b) b.outerHTML = '<a href="scores.html" id="dashScores">악보집</a>';
+      if (s) s.hidden = false;
     }).catch(function () {});
   }
 
-  /* ================= 정회원 승인 대기 (관리자에게만 보임) =================
-     가입은 누구나 되지만 교회 정보는 정회원 승인 뒤에 열린다.
-     승인 대기자가 대시보드에 안 보이면 관리자가 가입 사실 자체를 모르고 지나치게 되므로
-     첫 화면 맨 위에 띄운다. 목록은 list_access(관리자 전용 RPC)로 가져온다.
-     ====================================================================== */
-  // 가입 방식 표시: 카카오로 가입 · 교회 QR 코드로 가입
-  function joinBadges(u) {
-    var b = '';
-    if (u.provider === 'kakao') b += '<span style="background:#FEE500;color:#3c1e1e;border-radius:999px;padding:1px 8px;font-size:.74rem;font-weight:700">카카오</span>';
-    if (u.joinVia === 'qr') b += '<span style="background:#1A3A2F;color:#fff;border-radius:999px;padding:1px 8px;font-size:.74rem;font-weight:700">교회 QR</span>';
-    return b;
+  /* ================= 확인할 일 =================
+     가입 승인·특별 승인·추천인 확인·서류 발급·재정 결재·메시지·교육 신청을 한곳에 모은다.
+     승인·거절은 예전과 같은 함수를 쓰고, 한 번 더 물은 뒤에 보낸다. 못 읽은 것이 있으면 「모두 마쳤다」고 하지 않는다. */
+  var TODO = { items: [], done: [], fail: [], filter: '전체', open: null, seq: 0, cat: null };
+  function dig(s) { return String(s == null ? '' : s).replace(/\D/g, ''); }
+  function ago(t) {
+    var x = new Date(t); if (!t || isNaN(x)) return '';
+    var a = new Date(), day = Math.round((new Date(a.getFullYear(), a.getMonth(), a.getDate()) - new Date(x.getFullYear(), x.getMonth(), x.getDate())) / 864e5);
+    return day === 0 ? '오늘 ' + x.getHours() + ':' + pad2(x.getMinutes()) : day === 1 ? '어제' : (x.getFullYear() !== a.getFullYear() ? x.getFullYear() + '년 ' : '') + (x.getMonth() + 1) + '월 ' + x.getDate() + '일';
   }
-  // 특별 승인 신청에서 나를 '노진교회에서 아는 분(추천인)'으로 적은 분 — '아는 분이 맞습니다' / '모르는 분입니다'
-  function loadReferrerRequests() {
-    var box = document.getElementById('referrerRequests');
-    if (!box || !window.WPF) return;
-    WPF.call('myVouch').then(function (r) {
-      var list = r.list || [];
-      if (!list.length) { box.innerHTML = ''; return; }
-      box.innerHTML = '<div class="form-card" style="padding:16px 18px;border:1px solid #cfe3d6;background:#f6fbf8">' +
-        '<h3 style="margin:0 0 4px;font-size:1rem;color:var(--accent,#1A3A2F)">🤝 추천인 확인 부탁드립니다</h3>' +
-        '<p style="margin:0 0 12px;font-size:.84rem;color:#5f7268;line-height:1.6">다른 교회 성도님이 홈페이지 특별 승인을 신청하면서 <b>성도님을 아는 분(추천인)</b>으로 적었습니다. 정말 아는 분인지 알려 주세요. 담임목사님이 승인할 때 참고합니다.</p>' +
-        list.map(function (q) {
-          return '<div class="rv-row" data-id="' + esc(q.id) + '" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;background:#fff;border:1px solid #e3eee7;border-radius:9px;margin-bottom:8px">' +
-            '<span style="flex:1;min-width:180px"><b>' + esc(q.name) + '</b> <span style="color:#7b8794;font-size:.85rem">' + esc(q.church) + ' (' + esc(q.region) + ') · ' + esc(q.office) + '</span></span>' +
-            '<button type="button" class="btn btn-solid rv-yes" style="padding:8px 14px">아는 분이 맞습니다</button>' +
-            '<button type="button" class="btn btn-line rv-no" style="padding:8px 14px">모르는 분입니다</button></div>';
-        }).join('') + '</div>';
-      Array.prototype.forEach.call(box.querySelectorAll('.rv-row'), function (row) {
-        var id = +row.getAttribute('data-id');
-        function send(yes) {
-          if (!confirm(yes ? '이 분을 아는 분이라고 확인할까요?' : '모르는 분이라고 알릴까요?')) return;
-          WPF.call('vouchSpecial', { id: id, yes: yes }).then(function () {
-            row.innerHTML = '<span style="color:#1a7f4b;font-size:.9rem">✓ ' + (yes ? '아는 분으로 확인했습니다. 감사합니다.' : '모르는 분이라고 알렸습니다.') + '</span>';
-          }).catch(function (e) { alert('저장하지 못했습니다: ' + e.message); });
-        }
-        row.querySelector('.rv-yes').onclick = function () { send(true); };
-        row.querySelector('.rv-no').onclick = function () { send(false); };
+  function tel(p) { return p ? '<a href="tel:' + esc(dig(p)) + '">' + esc(p) + '</a>' : ''; }
+  function fact(k, v) { return v ? '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>' : ''; }
+
+  var SRC = {
+    '가입 승인': function () {
+      return WPF.call('listAccess').then(function (r) {
+        var items = (r.users || []).filter(function (u) { return u.status !== '정회원' && u.status !== '외부성도' && !u.isAdmin && !u.suspended; }).map(function (u) {
+          var s = u.signup || {}, m = u.gjMatch, nm = u.realName || u.name || '이름 없음';
+          var how = m ? [m.phone ? '전화번호' : '', m.nameBirth ? '이름과 생년월일' : ''].filter(Boolean).join(', ') : '';
+          // 이름까지 교적과 같을 때만 여기서 바로 승인한다. 가족 전화번호로 가입한 분을 남의 교적에 잇지 않으려고.
+          var direct = m && how && m.name === String(u.realName || '').trim();
+          var via = [u.provider === 'kakao' ? '카카오' : '', u.joinVia === 'qr' ? '교회 QR' : ''].filter(Boolean).join(', ');
+          return { id: 'u' + u.uid, name: nm, title: '정회원 승인을 기다립니다', at: u.joinedAt,
+            note: !s.phone ? '기본 정보를 적지 않으셨습니다. 로그인하면 적어 달라는 창이 뜹니다.' : (m && how ? '교적의 ' + honor(m.name) + '과 ' + how + (/일$/.test(how) ? '이' : '가') + ' 같습니다.' : '교적에서 같은 분을 찾지 못했습니다. 전화로 확인해 보세요.'),
+            facts: fact('이메일', esc(u.email)) + fact('휴대폰', tel(s.phone)) + fact('생년월일', esc(s.birth)) + fact('관계', esc(s.relation)) + fact('적은 글', esc(s.intro)) + fact('가입 방법', esc(via)) +
+              fact('별명', u.realName && u.name && u.realName !== u.name ? esc(u.name) : '') +
+              fact('교적 인증', u.claimName ? esc(u.claimName) + ' ' + esc(String(u.claimBirth || '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3')) + (u.claimMatched ? ' (교적과 일치)' : ' (교적에 없음)') : ''),
+            acts: [
+              direct ? { label: '정회원으로 승인', main: 1, prep: function () { return findGyojeok(u); }, ask: function (g) { return honor(nm) + '을 교적의 ' + honor(g.name) + (g.birth ? '(' + String(g.birth).slice(0, 10) + ')' : '') + '과 이어 정회원으로 승인할까요?'; },
+                run: function (_, g) { return member(u.uid, '정회원', g.member_key, g.name); }, ok: '정회원으로 승인했습니다' }
+                : { label: '교적관리에서 승인', main: 1, href: 'gyojeok.html' },
+              { label: '외부 성도로 승인', ask: honor(nm) + '을 외부 성도로 승인할까요? 헌금 명단, 주보 PDF, 교적, 행정은 볼 수 없고 글쓰기와 댓글도 할 수 없습니다.', run: function () { return member(u.uid, '외부성도', '', nm); }, ok: '외부 성도로 승인했습니다' },
+              { label: '거절', no: 1, reason: '거절 까닭 (비워도 됩니다)', ask: honor(nm) + '의 가입을 거절할까요? 이 계정은 로그인할 수 없게 됩니다. 교적관리의 권한 관리에서 되돌릴 수 있습니다.',
+                run: function (why) { return WPF.call('setSuspend', { uid: u.uid, suspend: true, note: '승인 거절: ' + (why || '까닭 없음') }); }, ok: '가입을 거절했습니다' }] };
+        });
+        return { items: items };
       });
-    }).catch(function () { box.innerHTML = ''; });
+    },
+    '특별 승인': function () {
+      return WPF.call('adminSpecialRequests').then(function (r) {
+        var all = r.list || [];
+        return { items: all.filter(function (q) { return q.status === 'pending'; }).map(function (q) {
+          var known = q.vouchKind === 'referrer' || q.vouchKind === 'owner';
+          return { id: 's' + q.id, name: q.name, title: '다른 교회 성도', at: q.createdAt,
+            note: known ? (q.vouchKind === 'owner' ? '목사님이 아는 분이라고 하셨습니다.' : '추천인 ' + honor(q.vouchedByName || q.referrer) + '이 아는 분이라고 확인했습니다.') : q.vouchKind === 'denied' ? '추천인이 모르는 분이라고 했습니다.' : '추천인이 아직 확인하지 않았습니다.',
+            facts: fact('교회', esc(q.church) + ' (' + esc(q.region) + ')') + fact('교단', esc(q.denomination)) + fact('직분', esc(q.office)) + fact('추천인', esc(q.referrer)) + fact('휴대폰', tel(q.phone)) + fact('까닭', esc(q.reason)) +
+              fact('살펴볼 점', [q.foreignLogin ? '해외에서 로그인한 적이 있음' : '', +q.sharedAccounts ? '같은 인터넷 주소를 쓴 다른 계정 ' + q.sharedAccounts + '개' : ''].filter(Boolean).join(', ')),
+            acts: [
+              { label: '승인', main: 1, ask: honor(q.name) + '을 특별 승인할까요? 1년 동안 정회원처럼 쓸 수 있습니다.' + (known ? '' : ' 추천인 확인이 없으니 전화로 먼저 확인해 주세요.'), run: function () { return WPF.call('decideSpecial', { id: q.id, approve: true }); }, ok: '특별 승인했습니다' },
+              { label: '교적관리에서 보기', href: 'gyojeok.html' },
+              { label: '거절', no: 1, reason: '메모 (본인에게는 보이지 않습니다)', ask: honor(q.name) + '의 특별 승인을 거절할까요?', run: function (why) { return WPF.call('decideSpecial', { id: q.id, approve: false, note: why }); }, ok: '특별 승인을 거절했습니다' }] };
+        }), done: all.filter(function (q) { return q.status !== 'pending'; }).map(function (q) { return { name: q.name, title: '특별 승인', at: q.decidedAt, res: q.status === 'approved' ? '승인함' : '거절함' }; }) };
+      });
+    },
+    '추천인 확인': function () {
+      return WPF.call('myVouch').then(function (r) {
+        return { items: (r.list || []).map(function (q) {
+          var go = function (yes) { return function () { return WPF.call('vouchSpecial', { id: q.id, yes: yes }); }; };
+          return { id: 'v' + q.id, name: q.name, title: '목사님을 추천인으로 적었습니다', at: q.createdAt, note: '특별 승인을 신청하면서 목사님을 아는 분으로 적었습니다.', facts: fact('교회', esc(q.church) + ' (' + esc(q.region) + ')') + fact('직분', esc(q.office)),
+            acts: [{ label: '아는 분입니다', main: 1, ask: honor(q.name) + '을 아는 분이라고 확인할까요?', run: go(true), ok: '아는 분으로 확인했습니다' }, { label: '모르는 분입니다', no: 1, ask: honor(q.name) + '을 모르는 분이라고 할까요?', run: go(false), ok: '모르는 분이라고 했습니다' }] };
+        }) };
+      });
+    },
+    '서류 발급': function () {
+      return drq('doc_req_list').then(function (rows) {
+        rows = rows || [];
+        return { items: rows.filter(function (r) { return r.status === '대기'; }).map(function (r) {
+          var nm = (r.member_name || r.name || '이름 없음') + (r.role ? ' ' + r.role : '');
+          return { id: 'd' + r.id, name: nm, title: r.doc_name, at: r.created_at, note: '용도: ' + r.purpose, facts: '',
+            acts: [{ label: '승인', main: 1, ask: honor(nm) + '의 ' + r.doc_name + ' 신청을 승인할까요? 7일 안에 2번 내려받을 수 있습니다.', run: function () { return drq('doc_req_decide', { p_id: +r.id, p_ok: true }); }, ok: '서류 발급을 승인했습니다' },
+              { label: '거절', no: 1, reason: '거절 까닭 (신청한 분께 보입니다)', ask: honor(nm) + '의 ' + r.doc_name + ' 신청을 거절할까요?', run: function (why) { return drq('doc_req_decide', { p_id: +r.id, p_ok: false, p_note: why }); }, ok: '서류 발급을 거절했습니다' }] };
+        }), done: rows.filter(function (r) { return r.status !== '대기'; }).map(function (r) { return { name: r.member_name || r.name, title: r.doc_name, at: r.decided_at || r.created_at, res: r.status === '승인' ? '승인함' : r.status === '거절' ? '거절함' : '본인이 취소함' }; }) };
+      });
+    },
+    '재정 결재': function () {
+      return drq('my_perms').then(function (p) {
+        p = p || {}; if (!p.finStaff && !p.isOwner) return { items: [] };
+        return dashRest('fin_claims?select=id,claimant_name,dept,item,title,total,status,created_at,updated_at&order=id.desc&limit=200').then(function (rows) {
+          rows = rows || [];
+          var step = { 1: '재정부 확인을 기다립니다', 2: '재정부 확인을 마쳤습니다. 목사님 결재 차례입니다.', 3: '결재를 마쳤습니다. 지급을 기다립니다.' };
+          return { items: rows.filter(function (c) { return (p.finStaff && (+c.status === 1 || +c.status === 3)) || (p.isOwner && +c.status === 2); }).map(function (c) {
+            return { id: 'f' + c.id, name: c.claimant_name || '이름 없음', title: c.title + ' ' + won(c.total) + '원', at: c.updated_at || c.created_at, note: step[c.status], facts: fact('부서', esc(c.dept)) + fact('항목', esc(c.item)),
+              acts: [{ label: '청구서 보고 결재', main: 1, href: 'claims.html' }] };
+          }), done: rows.filter(function (c) { return +c.status === 4 || +c.status === 9; }).slice(0, 30).map(function (c) { return { name: c.claimant_name, title: c.title, at: c.updated_at || c.created_at, res: +c.status === 4 ? '지급함' : '반려함' }; }) };
+        });
+      });
+    },
+    '메시지': function () {
+      return dashRest('site_messages?select=id,sender_name,kind,body,created_at&checked_at=is.null&order=created_at.desc&limit=60').then(function (rows) {
+        return { items: (rows || []).map(function (m) {
+          var gj = m.kind === '교적수정';
+          return { id: 'm' + m.id, name: m.sender_name || '이름 없음', title: gj ? '교적 수정 요청' : '일반 문의', at: m.created_at, note: m.body, facts: '',
+            acts: [{ label: '확인하였습니다', main: 1, run: function () { return dashRest('site_messages?id=eq.' + m.id, 'PATCH', { checked_at: new Date().toISOString() }); }, ok: '보낸 분께 확인하였다고 표시했습니다' }].concat(gj ? [{ label: '교적 열기', href: 'gyojeok.html' }] : []) };
+        }) };
+      });
+    },
+    '교육 신청': function () {
+      return drq('catechism_list').then(function (d) {
+        d = d || {}; var rows = d.rows || []; TODO.cat = { n: rows.length, open: d.open };
+        var nm = function (p) { return p.name + (p.office ? ' ' + p.office : ''); };
+        return { items: rows.filter(function (p) { return !p.checked; }).map(function (p) {
+          return { id: 'c' + p.id, name: nm(p), title: '소요리문답 교육' + (p.again ? ' (다시 신청)' : ''), at: p.at, note: p.church + '에서 신청했습니다.', facts: fact('휴대폰', tel(p.phone)) + fact('교회 주소', esc(p.addr)) + fact('담임목사', esc(p.pastor)),
+            acts: [{ label: '확인하였습니다', main: 1, run: function () { return drq('catechism_check', { p_id: +p.id, p_on: true }); }, ok: '확인함으로 표시했습니다' }, { label: '신청 명단 보기', href: 'catechism.html' }] };
+        }), done: rows.filter(function (p) { return p.checked; }).map(function (p) { return { name: nm(p), title: '소요리문답 교육', at: p.at, res: '확인함' }; }) };
+      });
+    }
+  };
+  function member(uid, status, key, name) {
+    return WPF.call('adminSetMember', { uid: uid, status: status, memberKey: key || '', memberName: name }).then(function (r) { if (r && r.ok === false) throw new Error(r.error || '저장하지 못했습니다.'); });
+  }
+  // 승인하기 바로 앞에 교적을 다시 읽어, 이름이 같고 전화번호나 생년월일도 같은 분이 꼭 한 분일 때만 잇는다
+  function findGyojeok(u) {
+    var nm = String(u.realName || '').trim(), s = u.signup || {};
+    return dashRest('gyojeok?select=member_key,name,birth,phone&name=eq.' + encodeURIComponent(nm)).then(function (rows) {
+      var hit = (rows || []).filter(function (g) { return g.member_key && ((dig(s.phone).length >= 10 && dig(g.phone) === dig(s.phone)) || (s.birth && String(g.birth || '').slice(0, 10) === String(s.birth).slice(0, 10))); });
+      if (hit.length !== 1) throw new Error('교적에서 꼭 맞는 한 분을 고르지 못했습니다. 교적관리에서 직접 골라 승인해 주세요.');
+      return hit[0];
+    });
   }
 
-  // 가입할 때 적은 기본 정보(휴대폰·생년월일·관계·확인 내용, 2026-10-10~). 없으면 '기본 정보 없음'
-  function signupLine(u) {
-    var s = u.signup;
-    if (!s || !s.phone) return '<span style="flex-basis:100%;color:#c0392b;font-size:.8rem">⚠ 기본 정보 없음 — 로그인하면 적어 달라는 창이 뜹니다</span>';
-    return '<span style="flex-basis:100%;color:#5f6b7a;font-size:.8rem">📝 ' + esc(s.relation || '') + ' · ' + esc(s.intro || '') + ' · <a href="tel:' + esc(String(s.phone).replace(/\D/g, '')) + '">📞 ' + esc(s.phone) + '</a> · ' + esc(s.birth || '') + '</span>' + gjMatchLine(u);
+  function loadTodo() {
+    var seq = ++TODO.seq, keys = OWNER ? Object.keys(SRC) : ['가입 승인', '특별 승인'];
+    TODO.fail = [];
+    return Promise.all(keys.map(function (k) {
+      return SRC[k]().then(function (r) { (r.items || []).concat(r.done || []).forEach(function (x) { x.kind = k; }); return r; }, function () { if (OWNER) TODO.fail.push(k); return {}; });
+    })).then(function (rs) {
+      if (seq !== TODO.seq) return;
+      var late = function (a, b) { return String(b.at || '').localeCompare(String(a.at || '')); };
+      TODO.items = [].concat.apply([], rs.map(function (r) { return r.items || []; })).sort(late);
+      TODO.done = [].concat.apply([], rs.map(function (r) { return r.done || []; })).sort(late);
+      drawTodo(); if (OWNER) drawHist();
+    });
   }
-  // 적은 정보와 교적 대조(supabase/signup_match_20261011.sql) — 휴대폰이 같거나 이름+생년월일이 같은 교적 사람
-  function gjMatchLine(u) {
-    var m = u.gjMatch;
-    if (!u.signup || !u.signup.phone) return '';
-    if (!m) return '<span style="flex-basis:100%;font-size:.8rem;color:#a23b2c">❔ 교적에서 같은 전화번호·이름+생년월일을 찾지 못함 — 전화로 확인해 보세요</span>';
-    var how = [m.phone ? '전화번호' : '', m.nameBirth ? '이름·생년월일' : ''].filter(Boolean).join('·');
-    return '<span style="flex-basis:100%;font-size:.8rem;color:#1a7f4b">✅ 교적의 <b>' + esc(m.name) + '</b>님과 ' + esc(how) + ' 일치</span>';
-  }
-
-  // 승인 거절(2026-10-10 목사님): 계정을 정지하고 로그인돼 있던 기기도 끊는다. 교적관리 ▸ 권한 관리에서 되돌릴 수 있다.
-  function bindReject(root) {
-    Array.prototype.forEach.call(root.querySelectorAll('.pa-reject'), function (bt) {
-      bt.onclick = function () {
-        var row = bt.closest('.pa-row'), uid = row.getAttribute('data-uid'), nm = row.getAttribute('data-name') || '이 분';
-        var why = prompt(nm + '님의 가입 승인을 거절합니다.\n거절하면 이 계정은 로그인할 수 없게 됩니다(나중에 교적관리 ▸ 권한 관리에서 되돌릴 수 있음).\n\n거절 까닭을 적어 주세요(예: 기본 정보 없음, 모르는 분):', '기본 정보 없음');
-        if (why === null) return;
-        bt.disabled = true;
-        WPF.call('setSuspend', { uid: uid, suspend: true, note: '승인 거절: ' + (why.trim() || '까닭 없음') }).then(function () {
-          row.innerHTML = '<span style="color:#a23b2c;font-size:.9rem">✗ ' + esc(nm) + '님 — 승인을 거절했습니다(로그인 막힘).</span>';
-        }).catch(function (e) { bt.disabled = false; alert('거절하지 못했습니다: ' + e.message); });
+  function drawTodo() {
+    var box = document.getElementById('todoBox'); if (!box) return;
+    var n = TODO.items.length, bad = TODO.fail.length, badge = document.getElementById('todoN');
+    badge.hidden = !n; badge.textContent = n;
+    if (OWNER) setHero(n ? '목사님, 확인하실 일이 ' + n + '건 있습니다' : bad ? '목사님, 읽지 못한 신청이 있습니다' : '목사님, 오늘 확인하실 일을 모두 마쳤습니다');
+    else { document.getElementById('pendingApproval').hidden = !n; if (!n) return; }
+    var kinds = []; TODO.items.forEach(function (x) { if (kinds.indexOf(x.kind) < 0) kinds.push(x.kind); });
+    if (kinds.indexOf(TODO.filter) < 0) TODO.filter = '전체';
+    var show = TODO.items.filter(function (x) { return TODO.filter === '전체' || x.kind === TODO.filter; });
+    if (!show.some(function (x) { return x.id === TODO.open; })) TODO.open = show.length ? show[0].id : null;
+    box.innerHTML = (bad ? '<p class="dn-bad">' + TODO.fail.join(', ') + ' 신청을 읽지 못했습니다. <button type="button" class="dn-b" id="todoRetry">다시 읽기</button></p>' : '') +
+      (kinds.length > 1 ? '<div class="dn-chips">' + ['전체'].concat(kinds).map(function (k) {
+        return '<button type="button" data-k="' + k + '" aria-pressed="' + (k === TODO.filter) + '">' + k + (k === '전체' ? '' : ' ' + TODO.items.filter(function (x) { return x.kind === k; }).length) + '</button>';
+      }).join('') + '</div>' : '') +
+      '<div class="dn-panel">' + (show.map(function (x) {
+        return '<details class="dn-row" data-id="' + esc(x.id) + '"' + (x.id === TODO.open ? ' open' : '') + '><summary><span><b>' + esc(x.name) + '</b><small><i>' + x.kind + '</i> · ' + esc(x.title) + '</small></span><span class="dn-v">' + esc(ago(x.at)) + '</span></summary>' +
+          '<div class="dn-body">' + (x.note ? '<p class="dn-say">' + esc(x.note) + '</p>' : '') + (x.facts ? '<dl class="dn-dl">' + x.facts + '</dl>' : '') + '<div class="dn-acts">' + x.acts.map(function (a, i) {
+            var c = 'dn-b' + (a.main ? ' on' : a.no ? ' no' : '');
+            return a.href ? '<a class="' + c + '" href="' + a.href + '">' + a.label + '</a>' : '<button type="button" class="' + c + '" data-a="' + i + '">' + a.label + '</button>';
+          }).join('') + '</div></div></details>';
+      }).join('') || '<p class="dn-empty">' + (bad ? '읽은 신청 가운데 기다리는 것은 없습니다.' : '새로 들어온 신청이 없습니다.<br>신청이 들어오면 여기에 나타납니다.') + '</p>') + '</div>';
+    var rt = document.getElementById('todoRetry'); if (rt) rt.onclick = function () { rt.disabled = true; loadTodo(); };
+    Array.prototype.forEach.call(box.querySelectorAll('[data-k]'), function (b) { b.onclick = function () { TODO.filter = b.dataset.k; drawTodo(); }; });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-a]'), function (b) {
+      b.onclick = function () {
+        var d = b.closest('details'), x = TODO.items.filter(function (y) { return y.id === d.dataset.id; })[0], a = x.acts[+b.dataset.a];
+        TODO.open = x.id;
+        if (!a.ask) { b.disabled = true; act(a, '', null, b); return; }
+        if (!a.prep) { askIn(d, a, null); return; }
+        b.disabled = true;
+        a.prep().then(function (g) { b.disabled = false; askIn(d, a, g); }, function (e) { b.disabled = false; alert(e.message); });
       };
     });
   }
-
-  // 외부 성도로 승인(2026-10-20 목사님): 다른 교회 성도 — 다 보되 헌금 명단·주보 PDF·교적·행정은 없고 글쓰기·댓글은 못 함
-  function bindOutside(root) {
-    Array.prototype.forEach.call(root.querySelectorAll('.pa-outside'), function (bt) {
-      bt.onclick = function () {
-        var row = bt.closest('.pa-row'), uid = row.getAttribute('data-uid'), nm = row.getAttribute('data-name') || '이 분';
-        if (!confirm(nm + '님을 외부 성도로 승인할까요?\n\n주보·사진·봉사위원·수요 말씀·자료실·주일 예배 화면은 볼 수 있고,\n헌금(예물) 명단·주보 PDF·교적·행정은 볼 수 없습니다. 글쓰기·댓글도 막힙니다.')) return;
-        bt.disabled = true;
-        WPF.call('adminSetMember', { uid: uid, status: '외부성도', memberKey: '', memberName: nm }).then(function (r) {
-          if (r && r.ok === false) throw new Error(r.error || '저장하지 못했습니다.');
-          row.innerHTML = '<span style="color:#3b6ea5;font-size:.9rem">✓ ' + esc(nm) + '님 — 외부 성도로 승인했습니다.</span>';
-        }).catch(function (e) { bt.disabled = false; alert('승인하지 못했습니다: ' + e.message); });
-      };
-    });
+  function askIn(d, a, extra) {
+    var acts = d.querySelector('.dn-acts'), q = document.createElement('div');
+    q.className = 'dn-ask' + (a.no ? ' no' : ''); q.setAttribute('role', 'group'); q.setAttribute('aria-label', '한 번 더 확인');
+    q.innerHTML = '<p>' + esc(typeof a.ask === 'function' ? a.ask(extra) : a.ask) + '</p>' + (a.reason ? '<label>' + a.reason + '<input type="text" maxlength="200"></label>' : '') +
+      '<div class="dn-acts"><button type="button" class="dn-b back">그만두기</button><button type="button" class="dn-b ' + (a.no ? 'no' : 'on') + ' go">' + a.label + '</button></div>';
+    acts.hidden = true; acts.after(q); q.querySelector('.back').focus();
+    q.querySelector('.back').onclick = function () { q.remove(); acts.hidden = false; };
+    q.querySelector('.go').onclick = function () { var i = q.querySelector('input'); this.disabled = true; act(a, i ? i.value.trim() : '', extra, this); };
+  }
+  function act(a, why, extra, btn) {
+    a.run(why, extra).then(function () { say(a.ok); TODO.open = null; if (OWNER) refreshOwner(); else loadTodo(); }, function (e) { btn.disabled = false; alert('처리하지 못했습니다: ' + e.message); });
+  }
+  function li(a, s, v, c) { return '<div class="dn-li"><span>' + a + '<small>' + s + '</small></span><span class="' + (c || '') + '">' + v + '</span></div>'; }
+  function drawHist() {
+    var el = document.getElementById('histBox'); if (!el) return;
+    setV('hist', TODO.done.length ? '처리 ' + TODO.done.length + '건' : '');
+    el.innerHTML = (TODO.cat ? li('소요리문답 교육', '모두 ' + TODO.cat.n + '명 신청 · ' + (TODO.cat.open ? '신청 받는 중' : '신청 마감'), '<a class="dn-b" href="catechism.html">명단 보기</a>') : '') +
+      (TODO.done.slice(0, 60).map(function (x) { return li(esc(x.name || ''), esc(x.title) + ' · ' + esc(ago(x.at)), x.res); }).join('') || '<p>처리한 기록이 아직 없습니다.</p>') +
+      '<p class="dn-hint">가입 승인과 권한을 바꾼 기록은 <a href="gyojeok.html">교적관리</a>의 권한 관리에 있습니다.</p>';
   }
 
-  function loadPendingApproval() {
-    var box = document.getElementById('pendingApproval');
-    if (!box || !window.WPF) return;
-    Promise.all([WPF.call('listAccess'), WPF.call('adminSpecialRequests').catch(function () { return { list: [] }; })]).then(function (rs) {
-      var r = rs[0];
-      var spPending = (rs[1].list || []).filter(function (q) { return q.status === 'pending'; });
-      var spLine = spPending.length ? '<p style="margin:0 0 12px;padding:9px 12px;background:#fff;border:1px solid #e6c98a;border-radius:9px;font-size:.88rem">🙋 <b>특별 승인 신청 ' + spPending.length + '건</b> (다른 교회 성도) — ' +
-        spPending.map(function (q) { return esc(q.name) + '(' + esc(q.church) + ')'; }).join(', ') + ' · <a href="gyojeok.html">교적관리에서 확인 →</a></p>' : '';
-      var all = r.users || [];
-      var pending = all.filter(function (u) { return u.status !== '정회원' && u.status !== '외부성도' && !u.isAdmin && !u.suspended; });   // 거절(정지)한 분은 빼고
-      if (!pending.length && !spLine) { box.innerHTML = ''; return; }
-      if (!pending.length) { box.innerHTML = '<div class="form-card" style="padding:16px 18px;border:1px solid #e6c98a;background:#fffdf6">' + spLine + '</div>'; return; }
-      // 최근 가입자가 위로
-      pending.sort(function (a, b) { return String(b.joinedAt || '').localeCompare(String(a.joinedAt || '')); });
-      function fmtJoin(s) {
-        if (!s) return '';
-        var d = new Date(s); if (isNaN(d)) return '';
-        return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 가입';
-      }
-      box.innerHTML =
-        '<div class="form-card" style="padding:16px 18px;border:1px solid #e6c98a;background:#fffdf6">' +
-        '<h3 style="margin:0 0 4px;font-size:1rem;color:#8a6d1f">🔔 정회원 승인 대기 <b>' + pending.length + '명</b></h3>' +
-        '<p style="margin:0 0 12px;font-size:.84rem;color:#8a7a52">가입은 했지만 아직 승인 전이라 <b>로그인하지 않은 분과 똑같이</b> 교회 정보를 볼 수 없는 분들입니다. 적어 준 기본 정보로 어느 분인지 확인한 뒤 승인해 주세요. 정보가 없거나 모르는 분은 승인하지 않으시면 됩니다.</p>' + spLine +
-        '<div style="display:flex;flex-direction:column;gap:8px">' +
-        pending.map(function (u) {
-          return '<div class="pa-row" data-uid="' + esc(u.uid) + '" data-name="' + esc(u.realName || u.name || '') + '" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 11px;background:#fff;border:1px solid #efe3c4;border-radius:9px">' +
-            '<b style="min-width:80px">' + esc(u.realName || u.name || '(이름없음)') + '</b>' +
-            (u.realName && u.name && u.realName !== u.name ? '<span style="color:#9aa5b1;font-size:.8rem">(' + esc(u.name) + ')</span>' : '') +
-            joinBadges(u) +
-            '<span style="color:#7b8794;font-size:.85rem;flex:1;min-width:150px">' + esc(u.email) + '</span>' +
-            '<span style="color:#9aa5b1;font-size:.78rem">' + esc(fmtJoin(u.joinedAt)) + '</span>' +
-            signupLine(u) +
-            // 본인이 넣은 교적 인증 신청(이름·생년월일)과 교적 일치 여부 — 승인 판단용
-            (u.claimName ? '<span style="flex-basis:100%;color:#7b8794;font-size:.8rem">교적 인증 신청: ' + esc(u.claimName) + ' · ' + esc(String(u.claimBirth || '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3')) +
-              (u.claimMatched ? ' · <b style="color:#1a7f4b">교적과 일치</b>' : ' · <b style="color:#c0392b">교적에 없음</b>') + '</span>' : '') +
-            '<button type="button" class="btn btn-line pa-outside" style="padding:6px 14px;min-height:36px;color:#3b6ea5;border-color:#9dbbe0">외부 성도로 승인</button>' +
-            '<button type="button" class="btn btn-line pa-reject" style="padding:6px 14px;min-height:36px;color:#a23b2c;border-color:#e9b1a8">승인 거절</button>' +
-            '</div>';
-        }).join('') +
-        '</div>' +
-        '<p style="margin:12px 0 0"><a class="btn btn-solid" href="gyojeok.html" style="padding:9px 18px">교적관리에서 승인하기 →</a></p>' +
-        '<p style="margin:8px 0 0;font-size:.78rem;color:#9aa5b1">※ 승인은 교적관리 ▸ 권한 관리에서 <b>정회원</b>으로 바꾸고 교적의 본인을 골라 연결하면 됩니다.</p>' +
-        '</div>';
-      bindReject(box);
-      bindOutside(box);
-    }).catch(function () {
-      // 관리자가 아니면 list_access 가 빈 배열/오류 → 아무것도 안 보여 준다
-      box.innerHTML = '';
-    });
+  /* 특별 승인 신청에서 나를 추천인으로 적은 분 (2026-10-08) */
+  function loadReferrerRequests() {
+    var box = document.getElementById('referrerRequests'); if (!box) return;
+    WPF.call('myVouch').then(function (r) {
+      var list = r.list || []; box.hidden = !list.length; if (!list.length) { box.innerHTML = ''; return; }
+      box.innerHTML = '<h2>확인 부탁드립니다 <span class="dn-n">' + list.length + '</span></h2><div class="dn-panel">' + list.map(function (q) {
+        return '<div class="dn-pad" data-id="' + esc(q.id) + '"><b>' + esc(honor(q.name)) + '을 아시나요?</b><p>' + esc(q.church) + ' (' + esc(q.region) + ') ' + esc(q.office) + '. 홈페이지 특별 승인을 신청하면서 성도님을 추천인으로 적었습니다. 정말 아시는 분일 때만 확인해 주세요.</p>' +
+          '<div class="dn-acts"><button type="button" class="dn-b on" data-y="1">아는 분입니다</button><button type="button" class="dn-b" data-y="">모르는 분입니다</button></div></div>';
+      }).join('') + '</div>';
+      Array.prototype.forEach.call(box.querySelectorAll('[data-y]'), function (b) {
+        b.onclick = function () {
+          var yes = !!b.dataset.y, id = +b.closest('[data-id]').dataset.id;
+          if (!confirm(yes ? '이 분을 아는 분이라고 확인할까요?' : '모르는 분이라고 알릴까요?')) return;
+          b.disabled = true;
+          WPF.call('vouchSpecial', { id: id, yes: yes }).then(function () { say(yes ? '아는 분으로 확인했습니다. 감사합니다.' : '모르는 분이라고 알렸습니다.'); loadReferrerRequests(); }, function (e) { b.disabled = false; alert('저장하지 못했습니다: ' + e.message); });
+        };
+      });
+    }).catch(function () { box.hidden = true; });
+  }
+
+  /* 목사님께 보낸 글 (본인 것만) */
+  function loadMyMsgs() {
+    var el = document.getElementById('myMsgs'), uid = sbUser() && sbUser().id; if (!el || !uid) return;
+    var foot = '<div class="dn-acts"><button type="button" class="dn-b on" id="msgNew">목사님께 글 보내기</button></div>';
+    function bind() { document.getElementById('msgNew').onclick = function () { openMsg('일반'); }; }
+    dashRest('site_messages?select=id,kind,body,created_at,checked_at&user_id=eq.' + uid + '&order=created_at.desc&limit=10').then(function (rows) {
+      rows = rows || []; var w = rows.filter(function (m) { return !m.checked_at; }).length;
+      setV('mymsg', w ? '확인 전 ' + w : rows.length ? '모두 확인됨' : '');
+      el.innerHTML = (rows.map(function (m) { return li(m.kind === '교적수정' ? '교적 수정 요청' : '일반 문의', esc(ago(m.created_at)) + ' 보냄<br>' + esc(m.body.length > 80 ? m.body.slice(0, 80) + '…' : m.body), m.checked_at ? '확인하셨습니다' : '확인 전', m.checked_at ? 'ok' : 'wait'); }).join('') || '<p>아직 보낸 글이 없습니다.</p>') + foot; bind();
+    }).catch(function () { el.innerHTML = '<p>보낸 글을 불러오지 못했습니다.</p>' + foot; bind(); });
+  }
+  document.addEventListener('toggle', function (e) { if (e.target.id === 'row_mymsg' && e.target.open) loadMyMsgs(); }, true);
+
+  /* 소요리문답 신청하는 길: 모든 성도에게. 몇 명이 신청했는지는 목사님께만 보인다. */
+  function loadEduApply() {
+    var el = document.getElementById('eduApply'); if (!el) return;
+    function draw(open) { el.innerHTML = li('소요리문답 교육', open === false ? '지금은 신청이 마감되었습니다' : '신청서를 적어 보내시면 됩니다', '<a class="dn-b' + (open === false ? '' : ' on') + '" href="catechism.html">' + (open === false ? '안내 보기' : '신청하기') + '</a>'); setV('edu', open === false ? '' : '신청 받는 중'); }
+    drq('catechism_open').then(draw, function () { draw(true); });
   }
 
   /* ================= 나의 성경읽기 (구속사 365 · 우리말성경) ================= */
@@ -352,7 +465,7 @@ console.log('[dashboard.js] v20260705qtfallback');
     var head = '<div class="form-card" style="padding:16px 18px"><h3 style="margin:0 0 10px;font-size:1rem;color:var(--accent,#1A3A2F)">📖 나의 성경읽기 <span style="font-weight:400;font-size:.76rem;color:#9aa5b1">구속사 365 · 우리말성경</span></h3>';
     el.innerHTML = head + '<p class="qt-loading">불러오는 중…</p></div>';
     Promise.all([
-      brFetch('bible_reading?select=day_no,done_at&order=day_no'),
+      brFetch('bible_reading?select=day_no,done_at&user_id=eq.' + encodeURIComponent((sbUser() || {}).id || '') + '&order=day_no'),
       brFetch('rpc/bible_readers_count', { method: 'POST', body: '{}' }).catch(function () { return null; })
     ]).then(function (rs) {
       BR.rows = rs[0] || []; BR.readers = rs[1];
@@ -684,6 +797,7 @@ console.log('[dashboard.js] v20260705qtfallback');
     q('id,category,title,file_url,file_name,doc_date,created_at,issued,doc_no', '&visible=not.is.false').catch(function (e) { if (/issued|doc_no|visible|42703|column/i.test(e.message || '')) return q('id,category,title,file_url,file_name,doc_date,created_at'); throw e; })
       .then(function (rows) {
         rows = rows || [];
+        docCount('file', rows.length);
         if (!rows.length) { el.innerHTML = empty; return; }
         var d = function (f) { return (String(f.doc_date || '').slice(0, 10)) || (String(f.created_at || '').slice(0, 10)); };
         var issued = rows.filter(function (f) { return f.issued; }), others = rows.filter(function (f) { return !f.issued; });
@@ -717,7 +831,7 @@ console.log('[dashboard.js] v20260705qtfallback');
 
   // 이름 옆에 직책(profiles.role)을 붙여 표시
   function loadWelcomeName(me) {
-    var el = document.getElementById('dashWelcome'); if (!el) return;
+    
     var uid = sbUser() && sbUser().id;
     var url = window.SUPABASE_URL, ak = window.SUPABASE_ANON_KEY, tok = (window.WPF && WPF.token && WPF.token());
     if (!uid || !url || !ak || !tok) return;
@@ -727,7 +841,7 @@ console.log('[dashboard.js] v20260705qtfallback');
         var row = rows && rows[0]; if (!row) return;
         var nm = me.memberName || row.name || '';
         var disp = row.role ? (nm + ' ' + row.role) : nm;
-        el.textContent = disp + '님, 환영합니다 🙏';
+        if (disp) setHero(honor(disp) + ', 평안하신지요');
       })
       .catch(function () {});
   }
@@ -770,7 +884,7 @@ console.log('[dashboard.js] v20260705qtfallback');
   /* ================= 오늘의 큐티 (홈 화면과 동일한 카드) + 아멘 체크 ================= */
   function loadTodayQt(me) {
     var el = document.getElementById('dashQt'); if (!el) return;
-    el.innerHTML = '<div class="qt-today"><p class="qt-loading">오늘의 말씀을 불러오는 중입니다…</p></div>';
+    el.innerHTML = '<div class="dn-panel dn-pad"><p class="qt-loading">오늘의 말씀을 불러오는 중입니다…</p></div>';
     var url = window.SUPABASE_URL, ak = window.SUPABASE_ANON_KEY, t = todayStr();
     // 오늘 QT가 없으면 홈 화면처럼 가장 최근(오늘 이전) QT로 대체
     fetch(url + '/rest/v1/qt_published?select=*&sermon_date=lte.' + t + '&order=sermon_date.desc&limit=1', { headers: { apikey: ak, Authorization: 'Bearer ' + ak } })
@@ -778,23 +892,17 @@ console.log('[dashboard.js] v20260705qtfallback');
       .then(function (rows) {
         var q = rows && rows[0];
         var dailyLinkHTML = '<div class="qt-daily-link-row"><a class="qt-d-daily-link" href="https://sum.su.or.kr:8888/bible/today" target="_blank" rel="noopener">📖 매일성경에서 오늘의 묵상 보기 →</a></div>';
-        if (!q) { el.innerHTML = '<div class="qt-today"><p class="qt-loading">아직 등록된 큐티가 없습니다.</p></div>' + dailyLinkHTML; return; }
+        if (!q) { el.innerHTML = '<div class="dn-panel dn-pad"><p class="qt-loading">아직 등록된 큐티가 없습니다.</p></div>' + dailyLinkHTML; return; }
         var qDate = String(q.sermon_date || t).slice(0, 10);
         var isToday = (qDate === t);
         var dotDate = qDate.replace(/-/g, '.');
         var listenHref = (typeof godpiaUrl === 'function') ? godpiaUrl(q.scripture) : 'https://www.godpia.com/read/reading.asp';
-        el.innerHTML =
-          '<div class="qt-today">' +
-          '<button type="button" class="qt-card-today" id="dashQtOpen">' +
-          '<span class="qt-badge">' + (isToday ? '오늘의 QT · ' : '최근 QT · ') + esc(dotDate) + '</span>' +
-          (q.title ? '<h3 class="qt-card-title">' + esc(q.title) + '</h3>' : '') +
-          (q.scripture ? '<p class="qt-card-ref">' + esc(q.scripture) + '</p>' : '') +
-          '<span class="qt-card-more">묵상 전문 읽기 →</span>' +
-          '</button>' +
-          '<div id="dashQtFull" hidden style="margin-top:18px"></div>' +
-          '</div>' +
-          dailyLinkHTML +
-          '<div class="qt-listen-wrap"><button type="button" class="qt-listen-btn" id="dashTtsBtn" style="border:0;cursor:pointer;font:inherit">🔊 오늘의 말씀 듣기</button></div>';
+        el.innerHTML = '<div class="dn-qt"><p>' + (isToday ? '오늘의 큐티' : '최근 큐티 · ' + esc(dotDate)) + '</p>' +
+          (q.title ? '<h3>' + esc(q.title) + '</h3>' : '') + (q.scripture ? '<p>' + esc(q.scripture) + '</p>' : '') +
+          '<div class="dn-acts"><button type="button" class="dn-b on" id="dashQtOpen" aria-expanded="false">말씀 읽기</button><button type="button" class="dn-b" id="dashTtsBtn">소리로 듣기</button><span id="dashAmenBox"></span></div>' +
+          '<a class="dn-qtlink" href="https://sum.su.or.kr:8888/bible/today" target="_blank" rel="noopener">매일성경에서 오늘의 묵상 보기</a><div id="qtWeek"></div></div>' +
+          '<div id="dashQtFull" hidden></div>';
+        loadAmenState(me, qDate); loadQtWeek();
         var opened = false;
         function renderFullOnce() {
           var full = document.getElementById('dashQtFull'); if (!full || full.dataset.loaded) return;
@@ -804,16 +912,16 @@ console.log('[dashboard.js] v20260705qtfallback');
             (q.qt_bible_text ? '<div class="qtc-bible">' + bibleVersesHTML(q.qt_bible_text) + '</div>' : '') +
             (q.content ? '<div class="qtc-head">📝 묵상</div><div class="qtc-body">' + toParaHTML(q.content) + '</div>' : '') +
             (q.prayer ? '<div class="qtc-head">🙏 기도</div><div class="qtc-body">' + toParaHTML(q.prayer) + '</div>' : '') +
-            '<div id="dashAmenBox" class="qtc-amen"></div>' +
-            '</div>';
-          loadAmenState(me, qDate);
+                        '</div>';
         }
-        function openFull() { var full = document.getElementById('dashQtFull'); if (!full) return; renderFullOnce(); opened = true; full.hidden = false; }
+        function openFull() { var full = document.getElementById('dashQtFull'); if (!full) return; renderFullOnce(); opened = true; full.hidden = false; label(); }
+        function label() { var b = document.getElementById('dashQtOpen'); b.textContent = opened ? '말씀 접기' : '말씀 읽기'; b.setAttribute('aria-expanded', opened); }
         document.getElementById('dashQtOpen').onclick = function () {
           opened = !opened;
           var full = document.getElementById('dashQtFull');
           full.hidden = !opened;
-          if (opened) renderFullOnce();
+          if (opened) { renderFullOnce(); full.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+          label();
         };
         // 🔊 오늘의 말씀 듣기 — 누르면 본문(묵상 전문)을 자동으로 펼치고 낭독
         (function () {
@@ -831,11 +939,21 @@ console.log('[dashboard.js] v20260705qtfallback');
           tb.onclick = function () {
             var starting = tb.textContent.indexOf('멈춤') < 0 && tb.textContent.indexOf('준비') < 0;
             if (starting) { openFull(); try { document.getElementById('dashQtFull').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }
-            window.WPCTts.toggle(readText, tb, '🔊 오늘의 말씀 듣기', { date: qDate, trackEl: document.getElementById('dashQtFull'), preText: preText });
+            window.WPCTts.toggle(readText, tb, '소리로 듣기', { date: qDate, trackEl: document.getElementById('dashQtFull'), preText: preText });
           };
         })();
       })
       .catch(function () { el.innerHTML = '<p style="color:#c0392b;font-size:.88rem;">큐티를 불러오지 못했습니다.</p>'; });
+  }
+  // 이번 주에 아멘 한 날 (본인 것만)
+  function loadQtWeek() {
+    var el = document.getElementById('qtWeek'), uid = sbUser() && sbUser().id; if (!el || !uid) return;
+    var n = new Date(), days = [];
+    for (var i = 0; i < 7; i++) { var d = new Date(n.getFullYear(), n.getMonth(), n.getDate() - n.getDay() + i); days.push(d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())); }
+    dashRest('qt_checks?select=check_date&user_id=eq.' + uid + '&check_date=gte.' + days[0] + '&check_date=lte.' + days[6]).then(function (rows) {
+      var on = (rows || []).map(function (r) { return String(r.check_date).slice(0, 10); });
+      el.innerHTML = '<div class="dn-week" role="group" aria-label="이번 주 큐티">' + days.map(function (d, i) { var y = on.indexOf(d) >= 0; return '<span>' + '일월화수목금토'.charAt(i) + '<i class="' + (y ? 'y' : '') + (d === todayStr() ? ' t' : '') + '" aria-label="' + (y ? '묵상함' : '아직') + '">' + (y ? '✓' : '') + '</i></span>'; }).join('') + '</div>';
+    }).catch(function () { el.innerHTML = ''; });
   }
   function fetchAmenRank(t, ak, tok, url) {
     return fetch(url + '/rest/v1/rpc/qt_check_rank', {
@@ -880,20 +998,19 @@ console.log('[dashboard.js] v20260705qtfallback');
           fetchAmenRank(t, ak, tok, url).then(function (rank) { if (rank) box.innerHTML = amenDoneHTML(rank); });
           return;
         }
-        box.innerHTML = '<label><input type="checkbox" id="dashAmenChk"> 🙏 기도문까지 읽고, 오늘의 큐티에 아멘 합니다</label>';
+        box.innerHTML = '<button type="button" class="dn-b" id="dashAmenChk">아멘, 묵상했습니다</button>';
         var chk = document.getElementById('dashAmenChk');
-        if (chk) chk.onchange = function () {
-          if (!chk.checked) return;
+        if (chk) chk.onclick = function () {
           chk.disabled = true;
           fetch(url + '/rest/v1/qt_checks', {
             method: 'POST', headers: { apikey: ak, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
             body: JSON.stringify({ user_id: uid, check_date: t })
           }).then(function (r) {
             if (!r.ok && r.status !== 409) return r.text().then(function (txt) { throw new Error(txt); });
-            box.innerHTML = amenDoneHTML(null);
+            box.innerHTML = amenDoneHTML(null); loadQtWeek(); loadQtProgress(me);
             fetchAmenRank(t, ak, tok, url).then(function (rank) { if (rank) box.innerHTML = amenDoneHTML(rank); });
           }).catch(function (e) {
-            chk.disabled = false; chk.checked = false;
+            chk.disabled = false;
             var msg = (e && e.message) || '';
             if (/does not exist|42P01|schema cache|Could not find the table/i.test(msg)) {
               alert('저장에 실패했습니다 — Supabase에 qt_checks 테이블이 아직 없습니다.\n관리자는 supabase/qt_checks.sql 을 Supabase SQL Editor에서 1회 실행해 주세요.');
@@ -913,13 +1030,15 @@ console.log('[dashboard.js] v20260705qtfallback');
     var el = document.getElementById('myEdu'); if (!el) return;
     var url = window.SUPABASE_URL, ak = window.SUPABASE_ANON_KEY, tok = (window.WPF && WPF.token && WPF.token());
     if (!url || !ak || !tok) return;
+    var key = String(me.memberKey || ''); if (!key || /["*%_,\\]/.test(key)) { el.innerHTML = ''; return; }   // 교적 번호는 「이름|생년월일」 꼴
     var t = todayStr();
-    fetch(url + '/rest/v1/edu_records?select=id,title,cohort,class_name,edu_date,end_date,teacher&edu_date=lte.' + t, { headers: { apikey: ak, Authorization: 'Bearer ' + tok } })
+    fetch(url + '/rest/v1/edu_records?select=id,title,cohort,class_name,edu_date,end_date,teacher&edu_date=lte.' + t + '&participants=like.' + encodeURIComponent('*"' + key + '"*'), { headers: { apikey: ak, Authorization: 'Bearer ' + tok } })
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (rows) {
         var ongoing = (rows || []).filter(function (r) { return !r.end_date || r.end_date >= t; });
         if (!ongoing.length) { el.innerHTML = ''; return; }
-        var box = '<div class="form-card" style="padding:16px 18px;"><h3 style="margin:0 0 10px;font-size:1rem;color:var(--accent,#1A3A2F);">📚 진행중인 교육</h3>';
+        setV('edu', '진행 중 ' + ongoing.length);
+        var box = '<div class="form-card" style="padding:16px 18px;"><h4>진행 중인 교육</h4>';
         el.innerHTML = box + ongoing.map(function (r) {
           return '<div class="my-edu-item" data-id="' + esc(r.id) + '" style="border:1px solid #e8edf3;border-radius:10px;padding:10px 12px;margin-bottom:8px;">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" class="my-edu-head">' +
@@ -976,136 +1095,77 @@ console.log('[dashboard.js] v20260705qtfallback');
     return fetch(q, { headers: { apikey: ak, Authorization: 'Bearer ' + tok } })
       .then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error(t || ('HTTP ' + r.status)); }); return r.json(); });
   }
-  function spouseBanner(name) {
-    return name ? '<p style="background:#e8f6ee;border:1px solid #bfe3cd;color:#1e874b;padding:8px 12px;border-radius:8px;font-size:.85rem;margin-bottom:14px;">💑 배우자 <b>' + esc(name) + '</b>님과 <b>가정 헌금</b>이 합산되어 표시됩니다.</p>' : '';
-  }
   // 2026-12-26 재정부 장부로 2026년 1월 4일 주일부터 모두 채움. 그 전 해는 아직 없음을 알린다
   var OFFERING_START_NOTE = '<p class="off-start-note" style="background:#fff8e8;border:1px solid #f0d98c;color:#7a5a12;padding:9px 12px;border-radius:8px;font-size:.84rem;line-height:1.55;margin:0 0 14px;">' +
     'ℹ️ 헌금 내역은 <b>2026년 1월 4일</b> 주일부터 들어 있습니다. 그 전에 드린 헌금은 아직 보이지 않습니다. 다른 점이 있으면 담임목사님께 말씀해 주세요.</p>';
-  function addStartNote(el) { if (el && !el.querySelector('.off-start-note')) el.insertAdjacentHTML('afterbegin', OFFERING_START_NOTE); }
-  function loadOfferings(me) {
-    var el = document.getElementById('offeringList');
-    offeringsFromSupabase(me).then(function (rows) {
-      var note = spouseBanner(me.spouse);
-      var list = (rows || []).map(function (o) {
-        return { date: o.offer_date, account: o.category || '', service: o.service || '', amount: o.amount, giver: o.giver || '',
-                 who: (me.spouseKey && String(o.member_key) === String(me.spouseKey)) ? 'spouse' : 'self' };
-      });
-      if (!list.length) { el.innerHTML = note + '<p style="color:var(--ink-soft);font-size:.9rem;">조회된 헌금 내역이 없습니다.</p>'; addStartNote(el); return; }
-      var r = { spouse: me.spouse || '', total: list.reduce(function (s, o) { return s + (Number(o.amount) || 0); }, 0) };
-      renderWithFilter(el, list, r, me, note); addStartNote(el);
-    }).catch(function () {
-      WPF.call('myOfferings').then(function (r) {
-        var note = spouseBanner(r.spouse);
-        var list = r.offerings || [];
-        if (!list.length) { el.innerHTML = note + '<p style="color:var(--ink-soft);font-size:.9rem;">조회된 헌금 내역이 없습니다.</p>'; addStartNote(el); return; }
-        renderWithFilter(el, list, r, me, note); addStartNote(el);
-      }).catch(function (e) {
-        if (el) el.innerHTML = '<p style="color:var(--accent-soft);font-size:.9rem;">헌금 조회 실패: ' + esc(e.message) + '</p>';
-      });
-    });
-  }
-  function fmtDate(d) { return String(d == null ? '' : d).slice(0, 10); }
-  function anyService(list) { return list.some(function (o) { return o.service; }); }
-  function statCard(label, val, color) {
-    return '<div style="flex:1;min-width:104px;background:#fff;border:1px solid #e8edf3;border-radius:12px;padding:13px 15px;"><div style="color:#7b8794;font-size:.76rem;margin-bottom:5px;">' + label + '</div><div style="font-size:1.2rem;font-weight:700;color:' + color + ';">' + val + '</div></div>';
-  }
-  function whoOf(o, selfName, spouseName) {
-    if (o.giver) {
-      if (spouseName && o.giver === spouseName) return 'spouse';
-      if (selfName && o.giver === selfName) return 'self';
-    }
-    if (o.who === 'self' || o.who === 'spouse') return o.who;
-    return 'self';
-  }
-  function renderWithFilter(el, list, r, me, spouseNote) {
-    var selfName = me.memberName || '본인';
-    var spouseName = r.spouse || '';
-    var hasSelf = list.some(function (o) { return whoOf(o, selfName, spouseName) === 'self'; });
-    var hasSpouse = !!spouseName && list.some(function (o) { return whoOf(o, selfName, spouseName) === 'spouse'; });
-    if (!hasSpouse || !hasSelf) { renderOfferingView(el, list, r, me, spouseNote); return; }
-    el.innerHTML =
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">' +
-      '  <button type="button" class="btn fm-who" data-w="all">합산</button>' +
-      '  <button type="button" class="btn fm-who" data-w="self">' + esc(selfName) + '</button>' +
-      '  <button type="button" class="btn fm-who" data-w="spouse">' + esc(spouseName) + '</button>' +
-      '</div><div id="fmInner"></div>';
-    var inner = el.querySelector('#fmInner');
-    var tabs = el.querySelectorAll('.fm-who');
-    function setActive(b) {
-      Array.prototype.forEach.call(tabs, function (x) { x.style.background = '#fff'; x.style.color = 'var(--accent,#1A3A2F)'; x.style.border = '1px solid #cdd7e3'; });
-      b.style.background = 'var(--accent,#1A3A2F)'; b.style.color = '#fff'; b.style.border = '1px solid var(--accent,#1A3A2F)';
-    }
-    function show(w, btn) {
-      setActive(btn);
-      var filtered = w === 'all' ? list : list.filter(function (o) { return whoOf(o, selfName, spouseName) === w; });
-      var note = w === 'all' ? spouseNote : '';
-      var rr = { spouse: r.spouse, total: w === 'all' ? r.total : undefined };
-      renderOfferingView(inner, filtered, rr, me, note);
-    }
-    Array.prototype.forEach.call(tabs, function (b) { b.onclick = function () { show(b.dataset.w, b); }; });
-    show('all', tabs[0]);
-  }
-  function renderOfferingView(el, list, r, me, spouseNote) {
-    var PAL = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#84cc16', '#06b6d4', '#a855f7', '#eab308', '#f43f5e', '#0ea5e9'];
-    var byAcc = {};
-    list.forEach(function (o) { var a = o.account || '기타'; if (!byAcc[a]) byAcc[a] = { name: a, total: 0, count: 0 }; byAcc[a].total += Number(o.amount) || 0; byAcc[a].count++; });
-    var accs = Object.keys(byAcc).map(function (k) { return byAcc[k]; }).sort(function (a, b) { return b.total - a.total; });
-    accs.forEach(function (a, i) { a.color = PAL[i % PAL.length]; });
-    var total = r.total || list.reduce(function (s, o) { return s + (Number(o.amount) || 0); }, 0);
-    var ds = list.map(function (o) { return fmtDate(o.date); }).filter(Boolean).sort();
-    var period = ds.length ? ds[0] + ' ~ ' + ds[ds.length - 1] : '';
-    var hasGiver = list.some(function (o) { return o.giver && o.giver !== (me.memberName || ''); });
-    var R = 54, C = 2 * Math.PI * R, off = 0;
-    var segs = accs.map(function (a) {
-      var len = (a.total / (total || 1)) * C;
-      var s = '<circle r="' + R + '" cx="75" cy="75" fill="none" stroke="' + a.color + '" stroke-width="22" stroke-dasharray="' + len.toFixed(2) + ' ' + (C - len).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 75 75)"></circle>';
-      off += len; return s;
-    }).join('');
-    var donut = '<svg viewBox="0 0 150 150" width="150" height="150" style="flex:0 0 auto;">' + segs +
-      '<text x="75" y="70" text-anchor="middle" font-size="10" fill="#7b8794">총 헌금</text>' +
-      '<text x="75" y="89" text-anchor="middle" font-size="12" font-weight="700" fill="#1A3A2F">' + won(total) + '</text></svg>';
-    var legend = '<div style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:6px;">' +
-      accs.map(function (a) { return '<div style="display:flex;align-items:center;gap:8px;font-size:.85rem;"><span style="width:11px;height:11px;border-radius:3px;background:' + a.color + ';flex:0 0 auto;"></span><span style="flex:1;">' + esc(a.name) + '</span><b style="font-variant-numeric:tabular-nums;">' + won(a.total) + '</b><span style="color:#9aa5b1;width:40px;text-align:right;">' + (total ? (a.total / total * 100).toFixed(0) : 0) + '%</span></div>'; }).join('') +
-      '</div>';
-    var maxAcc = accs.length ? accs[0].total : 1;
-    var byTab = '<table style="width:100%;border-collapse:collapse;font-size:.88rem;">' +
-      accs.map(function (a) {
-        var bar = (a.total / (maxAcc || 1) * 100).toFixed(1);
-        return '<tr><td style="padding:7px 8px 7px 0;white-space:nowrap;"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:' + a.color + ';margin-right:6px;"></span>' + esc(a.name) + '</td>' +
-          '<td style="width:44%;padding:7px 0;"><div style="background:#eef2f7;border-radius:5px;height:9px;overflow:hidden;"><div style="width:' + bar + '%;height:100%;background:' + a.color + ';"></div></div></td>' +
-          '<td style="text-align:right;padding:7px 0 7px 8px;font-variant-numeric:tabular-nums;"><b>' + won(a.total) + '</b> <span style="color:#9aa5b1;">' + a.count + '건</span></td></tr>';
-      }).join('') + '</table>';
-    var sorted = list.slice().sort(function (a, b) { return String(fmtDate(b.date)).localeCompare(String(fmtDate(a.date))); });
-    var sv = anyService(list);
-    var allTab = '<div style="overflow:auto;max-height:460px;"><table class="board-table" style="width:100%;border-collapse:collapse;font-size:.88rem;">' +
-      '<thead><tr style="position:sticky;top:0;background:#f5f8fc;"><th style="text-align:left;padding:8px;">일자</th>' + (hasGiver ? '<th style="text-align:left;padding:8px;">헌금자</th>' : '') + '<th style="text-align:left;padding:8px;">항목</th>' + (sv ? '<th style="text-align:left;padding:8px;">예배</th>' : '') + '<th style="text-align:right;padding:8px;">금액</th></tr></thead><tbody>' +
-      sorted.map(function (o) { return '<tr><td style="padding:6px 8px;">' + esc(fmtDate(o.date)) + '</td>' + (hasGiver ? '<td style="padding:6px 8px;">' + esc(o.giver || '') + '</td>' : '') + '<td style="padding:6px 8px;">' + esc(o.account || '') + '</td>' + (sv ? '<td style="padding:6px 8px;">' + esc(o.service || '') + '</td>' : '') + '<td style="padding:6px 8px;text-align:right;font-variant-numeric:tabular-nums;">' + won(o.amount) + '</td></tr>'; }).join('') +
-      '</tbody><tfoot><tr style="font-weight:700;background:#f5f8fc;"><td colspan="' + (1 + (hasGiver ? 1 : 0) + (sv ? 1 : 0)) + '" style="padding:8px;text-align:right;">합계</td><td style="padding:8px;text-align:right;">' + won(total) + '</td></tr></tfoot></table></div>';
-    el.innerHTML = spouseNote +
-      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">' +
-        statCard('총 헌금액', won(total) + '원', '#1A3A2F') +
-        statCard('헌금 건수', list.length + '건', '#1e874b') +
-        statCard('헌금 항목', accs.length + '개', '#3b82f6') +
-      '</div>' +
-      '<div class="form-card" style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;justify-content:center;margin-bottom:14px;padding:18px;">' + donut + legend + '</div>' +
-      '<div style="display:flex;gap:8px;margin-bottom:10px;">' +
-        '<button type="button" class="btn os-tab" data-o="acc">항목별</button>' +
-        '<button type="button" class="btn os-tab" data-o="all">전체 내역</button>' +
-      '</div>' +
-      '<div id="osPanel"></div>' +
-      '<p style="color:var(--ink-soft);font-size:.8rem;margin-top:10px;">🔒 본인(부부)에게만 표시됩니다.' + (period ? ' · 기간 ' + esc(period) : '') + '</p>';
-    var panel = el.querySelector('#osPanel');
-    var tabs2 = el.querySelectorAll('.os-tab');
-    function setActive2(b) {
-      Array.prototype.forEach.call(tabs2, function (x) { x.style.background = '#fff'; x.style.color = 'var(--accent,#1A3A2F)'; x.style.border = '1px solid #cdd7e3'; });
-      b.style.background = 'var(--accent,#1A3A2F)'; b.style.color = '#fff'; b.style.border = '1px solid var(--accent,#1A3A2F)';
-    }
-    function show2(which, btn) { setActive2(btn); panel.innerHTML = which === 'all' ? allTab : '<div class="form-card" style="padding:16px;">' + byTab + '</div>'; }
-    Array.prototype.forEach.call(tabs2, function (b) { b.onclick = function () { show2(b.dataset.o, b); }; });
-    show2('acc', tabs2[0]);
-  }
-
+  // 헌금이 안 보이는 분: 그 자리에서 문의하기 (2026-12-29 목사님). 교회 메시지 창을 열어 줄 뿐, 저절로 보내지 않는다
+  function offerAsk(el, text) {
+    el.innerHTML = '<p>' + text + '</p><p>드린 헌금이 있는데 보이지 않으면 문의해 주세요.</p><div class="dn-acts"><button type="button" class="dn-b on off-ask">문의하기</button></div>';
+    bindOfferAsk(el);
+  }
+  function bindOfferAsk(el) { var b = el.querySelector('.off-ask'); if (b) b.onclick = function () { openMsg('일반', '나의 헌금 내역을 확인해 주세요.\n(보이지 않거나 다른 점을 적어 주세요) '); }; }
+  // 기부금영수증: js/config.js 의 TAX_APPLY_OPEN 한 값으로 행정·내 정보 화면과 함께 켜지고 꺼진다
+  function taxNote() {
+    return window.TAX_APPLY_OPEN === true
+      ? '<div class="dn-say">연말정산용 기부금영수증을 홈페이지에서 신청하실 수 있습니다.<div class="dn-acts"><a class="dn-b on" href="admin.html#tax">기부금영수증 신청하기</a></div></div>'
+      : '<p class="dn-say">연말정산용 기부금영수증은 재정부로 문의 바랍니다.</p>';
+  }
+  function loadOfferings(me) {
+    var el = document.getElementById('offeringList'); if (!el) return;
+    function draw(list, spouse) {
+      if (!list.length) { offerAsk(el, '조회된 헌금 내역이 없습니다.'); el.insertAdjacentHTML('beforeend', OFFERING_START_NOTE); return; }
+      renderWithFilter(el, list, { spouse: spouse || '' }, me);
+    }
+    offeringsFromSupabase(me).then(function (rows) {
+      draw((rows || []).map(function (o) {
+        return { date: o.offer_date, account: o.category || '', service: o.service || '', amount: o.amount, giver: o.giver || '',
+                 who: (me.spouseKey && String(o.member_key) === String(me.spouseKey)) ? 'spouse' : 'self' };
+      }), me.spouse);
+    }).catch(function () {
+      WPF.call('myOfferings').then(function (r) { draw(r.offerings || [], r.spouse); })
+        .catch(function () { offerAsk(el, '헌금 내역을 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.'); });
+    });
+  }
+  function fmtDate(d) { return String(d == null ? '' : d).slice(0, 10); }
+  function whoOf(o, selfName, spouseName) {
+    if (o.giver) {
+      if (spouseName && o.giver === spouseName) return 'spouse';
+      if (selfName && o.giver === selfName) return 'self';
+    }
+    if (o.who === 'self' || o.who === 'spouse') return o.who;
+    return 'self';
+  }
+  // 해 고르기 + 합산·본인·배우자 고르기 + 달별 막대(누르면 그 달 금액) + 항목별 + 날짜별
+  function renderWithFilter(el, list, r, me) {
+    var self = me.memberName || '본인', sp = r.spouse || '';
+    var years = []; list.forEach(function (o) { var y = fmtDate(o.date).slice(0, 4); if (y && years.indexOf(y) < 0) years.push(y); }); years.sort().reverse();
+    var both = !!sp && ['self', 'spouse'].every(function (w) { return list.some(function (o) { return whoOf(o, self, sp) === w; }); });
+    var S = { y: years[0], w: 'all', m: -1, days: false };
+    function chips(k, arr) { return arr.length > 1 ? '<div class="dn-chips">' + arr.map(function (a) { return '<button type="button" data-' + k + '="' + esc(a[0]) + '" aria-pressed="' + (S[k] === a[0]) + '">' + esc(a[1]) + '</button>'; }).join('') + '</div>' : ''; }
+    function sum(a) { return a.reduce(function (s, o) { return s + (Number(o.amount) || 0); }, 0); }
+    function byAcc(a) { var m = {}; a.forEach(function (o) { var k = o.account || '기타'; (m[k] = m[k] || []).push(o); }); return Object.keys(m).map(function (k) { return { name: k, n: m[k].length, sum: sum(m[k]) }; }).sort(function (x, y) { return y.sum - x.sum; }); }
+    function draw() {
+      var L = list.filter(function (o) { return fmtDate(o.date).slice(0, 4) === S.y && (S.w === 'all' || whoOf(o, self, sp) === S.w); });
+      var M = []; for (var i = 0; i < 12; i++) M.push(L.filter(function (o) { return +fmtDate(o.date).slice(5, 7) === i + 1; }));
+      var T = M.map(sum), max = Math.max.apply(null, T.concat(1));
+      if (S.m < 0 || !M[S.m].length) { S.m = 0; T.forEach(function (t, i) { if (t) S.m = i; }); }
+      var acc = byAcc(M[S.m]), hasG = L.some(function (o) { return o.giver && o.giver !== self; }), hasS = L.some(function (o) { return o.service; });
+      el.innerHTML = chips('y', years.map(function (y) { return [y, y + '년']; })) + (both ? chips('w', [['all', '합산'], ['self', self], ['spouse', sp]]) : '') +
+        '<div class="dn-sum">' + won(sum(L)) + '원 <small>' + S.y + '년 · ' + L.length + '번' + (sp && S.w === 'all' ? ' · 배우자 ' + esc(honor(sp)) + '과 합산' : '') + '</small></div>' +
+        '<div class="dn-bars">' + T.map(function (t, i) { return '<button type="button" data-m="' + i + '" aria-pressed="' + (i === S.m) + '" aria-label="' + (i + 1) + '월 ' + won(t) + '원"><i style="height:' + (t ? Math.max(3, t / max * 100) : 0) + 'px"></i>' + (i + 1) + '</button>'; }).join('') + '</div>' +
+        '<div class="dn-mline" role="status"><b>' + (S.m + 1) + '월 ' + won(T[S.m]) + '원</b><small>' + (acc.map(function (a) { return esc(a.name) + ' ' + won(a.sum) + '원'; }).join(', ') || '드린 헌금이 없습니다') + '</small></div><p class="dn-hint">막대를 누르시면 그 달 금액이 나옵니다.</p>' +
+        byAcc(L).map(function (a) { return li(esc(a.name), a.n + '번', won(a.sum) + '원'); }).join('') +
+        '<div class="dn-acts"><button type="button" class="dn-b" data-days="1" aria-expanded="' + S.days + '">' + (S.days ? '날짜별 내역 접기' : '날짜별로 보기') + '</button><button type="button" class="dn-b off-ask">문의하기</button></div>' +
+        (S.days ? '<div class="dn-days"><table><thead><tr><th>날짜</th>' + (hasG ? '<th>드린 분</th>' : '') + '<th>항목</th>' + (hasS ? '<th>예배</th>' : '') + '<th class="r">금액</th></tr></thead><tbody>' +
+          L.slice().sort(function (a, b) { return fmtDate(b.date).localeCompare(fmtDate(a.date)); }).map(function (o) { return '<tr><td>' + esc(+fmtDate(o.date).slice(5, 7) + '/' + +fmtDate(o.date).slice(8, 10)) + '</td>' + (hasG ? '<td>' + esc(o.giver || '') + '</td>' : '') + '<td>' + esc(o.account || '') + '</td>' + (hasS ? '<td>' + esc(o.service || '') + '</td>' : '') + '<td class="r">' + won(o.amount) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
+        taxNote() + '<p class="dn-hint">본인과 배우자에게만 보입니다.</p>' + OFFERING_START_NOTE;
+      ['y', 'w', 'm'].forEach(function (k) { Array.prototype.forEach.call(el.querySelectorAll('[data-' + k + ']'), function (b) { b.onclick = function () { var v = b.dataset[k]; S[k] = k === 'm' ? +v : v; if (k !== 'm') S.m = -1; draw(); var f = el.querySelector('[data-' + k + '="' + v + '"]'); if (f) f.focus(); }; }); });
+      el.querySelector('[data-days]').onclick = function () { S.days = !S.days; draw(); el.querySelector('[data-days]').focus(); };
+      bindOfferAsk(el);
+    }
+    draw();
+  }
+
   /* ================= 내 교적 (2026-10-07) =================
      본인 교적 한 줄만(rpc my_gyojeok). 특이사항·심방 같은 목회용 메모는 DB 가 아예 돌려주지 않는다.
      잘못된 곳은 [고칠 곳 알리기] → '교회에 메시지 보내기' 창(교적 수정 요청)으로. */
@@ -1125,7 +1185,7 @@ console.log('[dashboard.js] v20260705qtfallback');
     var box = document.getElementById('myGyojeok'); if (!box) return;
     dashRest('rpc/my_gyojeok', 'POST', {}).then(function (rows) {
       var g = rows && rows[0];
-      if (!g) { box.innerHTML = ''; return; }
+      if (!g) { box.innerHTML = '<p>교적과 이어진 정보가 없습니다.</p><div class="dn-acts"><button type="button" class="dn-b" id="gjFixBtn">문의하기</button></div>'; box.querySelector('#gjFixBtn').onclick = function () { openMsg('교적수정'); }; return; }
       function d(v) { return v ? String(v).slice(0, 10).replace(/-/g, '. ') : ''; }
       var bap = g.baptized
         ? ('세례' + (g.baptism_date ? ' · ' + d(g.baptism_date) : (g.baptism_note ? ' · ' + g.baptism_note : '')) + (g.baptism_church ? ' · ' + g.baptism_church : ''))
@@ -1162,102 +1222,7 @@ console.log('[dashboard.js] v20260705qtfallback');
       box.querySelector('#gjFixBtn').onclick = function () {
         if (window.SiteMessage) window.SiteMessage.open({ kind: '교적수정' });
       };
-      if (location.hash === '#myGyojeok') setTimeout(function () { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 200);
-    }).catch(function () { box.innerHTML = ''; });
-  }
-
-  /* ================= 교회 서류 (2026-11-26) =================
-     고유번호증·통장 사본 같은 교회 서류 사본. 목회 작업실(사무실 PC)에서만 올리고, 여기서는 보기만 한다.
-     볼 수 있는 사람 = 최고 운영자 + 최고 운영자가 지정한 분(DB 규칙 church_docs_can_view). 파일은 비공개 저장소라
-     [열기]를 누를 때마다 5분짜리 열람 주소를 받고, 누가 언제 열었는지 기록이 남는다. */
-  function loadChurchDocs() {
-    var box = document.getElementById('churchDocs'); if (!box) return;
-    var url = window.SUPABASE_URL.replace(/\/$/, ''), ak = window.SUPABASE_ANON_KEY;
-    dashRest('rpc/church_docs_me', 'POST', {}).then(function (me) {
-      if (!me || !me.view) { box.innerHTML = ''; return; }
-      return dashRest('church_docs?select=id,doc_key,name,issued,note,file_name,size,current,uploaded_at&order=uploaded_at.desc').then(function (rows) {
-        rows = rows || [];
-        var cur = rows.filter(function (r) { return r.current; }), old = {};
-        rows.filter(function (r) { return !r.current; }).forEach(function (r) { (old[r.doc_key] = old[r.doc_key] || []).push(r); });
-        function d(t) { return String(t || '').slice(0, 10); }
-        function size(n) { return !n ? '' : n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.round(n / 1024) + 'KB'; }
-        function openBtn(r, label) { return '<button type="button" class="btn btn-line cd-open" data-id="' + r.id + '" style="padding:4px 11px;font-size:.82rem;white-space:nowrap">' + (label || '🔍 열기') + '</button>'; }
-        var html = '<div class="form-card" style="padding:16px 18px"><h3 style="margin:0 0 6px;font-size:1rem;color:var(--accent,#1A3A2F)">🔒 교회 서류</h3>' +
-          '<p style="margin:0 0 12px;font-size:.84rem;color:#5a6b82">' + (me.owner ? '목사님과 목사님이 지정한 분만 보입니다.' : '담임목사님이 지정한 분께만 보입니다.') + ' 다른 곳에 옮기거나 돌리지 마세요. 열 때마다 기록이 남습니다.</p>';
-        if (!cur.length) html += '<p style="color:#9aa5b1;font-size:.9rem;margin:0">아직 올라온 서류가 없습니다. 목회 작업실 › 공문서 제작 › 교회 서류 보관함에서 올립니다.</p>';
-        else html += '<div style="overflow:auto"><table class="fin-table" style="font-size:.88rem"><thead><tr><th>서류</th><th>발급일</th><th>메모</th><th>올린 날</th><th></th></tr></thead><tbody>' +
-          cur.map(function (r) {
-            var past = old[r.doc_key] || [];
-            return '<tr><td><b>' + esc(r.name) + '</b>' + (r.size ? ' <span style="color:#9aa5b1;font-size:.76rem">' + size(r.size) + '</span>' : '') + '</td><td style="white-space:nowrap">' + esc(d(r.issued)) + '</td><td>' + esc(r.note || '') + '</td><td style="white-space:nowrap">' + esc(d(r.uploaded_at)) + '</td><td style="text-align:right;white-space:nowrap">' + openBtn(r) + '</td></tr>' +
-              (past.length ? '<tr><td colspan="5" style="padding-top:0"><details><summary style="cursor:pointer;font-size:.8rem;color:#7a8696">지난 판 ' + past.length + '</summary>' +
-                past.map(function (o) { return '<div style="display:flex;gap:10px;align-items:center;padding:4px 0;font-size:.82rem;color:#5a6b82">발급 ' + esc(d(o.issued) || '—') + ' · 올림 ' + esc(d(o.uploaded_at)) + ' ' + openBtn(o, '열기') + '</div>'; }).join('') + '</details></td></tr>' : '');
-          }).join('') + '</tbody></table></div>';
-        if (me.owner) html += '<div id="cdOwner" style="margin-top:16px;border-top:1px dashed #dde3ec;padding-top:12px"><p class="qt-loading">열람자 목록을 불러오는 중…</p></div>';
-        box.innerHTML = html + '</div>';
-        Array.prototype.forEach.call(box.querySelectorAll('.cd-open'), function (b) {
-          b.onclick = function () {
-            var r = rows.filter(function (x) { return String(x.id) === b.dataset.id; })[0]; if (!r) return;
-            var w = window.open('', '_blank'), oldTxt = b.textContent; b.textContent = '여는 중…';
-            dashRest('rpc/church_doc_opened', 'POST', { p_doc: r.id }).then(function () {
-              return dashRest('church_docs?select=file_key&id=eq.' + r.id);
-            }).then(function (k) {
-              var key = k && k[0] && k[0].file_key; if (!key) throw new Error('파일 정보를 찾지 못했습니다');
-              return fetch(url + '/storage/v1/object/sign/church-docs/' + key.split('/').map(encodeURIComponent).join('/'), {
-                method: 'POST', headers: { apikey: ak, Authorization: 'Bearer ' + WPF.token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: 300 })
-              }).then(function (x) { return x.json(); });
-            }).then(function (sg) {
-              b.textContent = oldTxt;
-              if (!sg || !sg.signedURL) throw new Error((sg && sg.message) || '열람 주소를 받지 못했습니다');
-              var to = url + '/storage/v1' + sg.signedURL;
-              if (w) w.location.href = to; else location.href = to;
-            }).catch(function (e) { b.textContent = oldTxt; if (w) w.close(); alert('열지 못했습니다: ' + ((e && e.message) || e)); });
-          };
-        });
-        if (me.owner) loadChurchDocOwner();
-      });
-    }).catch(function () { box.innerHTML = ''; });
-  }
-  /* 최고 운영자만: 열람자 지정·해제 + 기록 */
-  function loadChurchDocOwner() {
-    var el = document.getElementById('cdOwner'); if (!el) return;
-    Promise.all([dashRest('rpc/church_doc_viewers_list', 'POST', {}), dashRest('rpc/church_doc_log_list', 'POST', {}).catch(function () { return []; })]).then(function (res) {
-      var vs = res[0] || [], logs = res[1] || [];
-      function when(t) { var x = new Date(t); return isNaN(x) ? '' : (x.getMonth() + 1) + '/' + x.getDate() + ' ' + ('0' + x.getHours()).slice(-2) + ':' + ('0' + x.getMinutes()).slice(-2); }
-      el.innerHTML = '<h4 style="margin:0 0 8px;font-size:.92rem;color:var(--accent,#1A3A2F)">👥 볼 수 있는 분 (목사님이 지정)</h4>' +
-        (vs.length ? vs.map(function (v) {
-          return '<div style="display:flex;gap:10px;align-items:center;padding:5px 0;border-top:1px solid #f0f3f7;font-size:.88rem"><b>' + esc(v.name || v.email) + '</b><span style="color:#7a8696">' + esc(v.role || '') + '</span><span style="color:#9aa5b1;font-size:.78rem">' + esc(v.email || '') + '</span><span style="flex:1"></span>' +
-            '<button type="button" class="btn btn-line cd-off" data-uid="' + esc(v.uid) + '" data-name="' + esc(v.name || v.email) + '" style="padding:3px 10px;font-size:.8rem;color:#c0392b">빼기</button></div>';
-        }).join('') : '<p style="margin:0 0 6px;color:#9aa5b1;font-size:.86rem">아직 지정한 분이 없습니다. 지금은 목사님만 보십니다.</p>') +
-        '<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><input type="text" id="cdQ" placeholder="이름으로 찾기 (두 글자 이상)" style="flex:1;min-width:160px;font:inherit;font-size:.9rem;border:1px solid #dde3ec;border-radius:8px;padding:7px 10px"><button type="button" class="btn btn-line" id="cdFind" style="font-size:.86rem">찾기</button></div>' +
-        '<div id="cdFound" style="margin-top:6px"></div>' +
-        '<details style="margin-top:12px"><summary style="cursor:pointer;font-size:.86rem;color:#5a6b82">📜 열람 · 지정 기록 (최근 ' + logs.length + '건)</summary>' +
-        (logs.length ? '<div style="max-height:260px;overflow:auto;margin-top:6px">' + logs.map(function (l) { return '<div style="font-size:.8rem;color:#5a6b82;padding:3px 0;border-top:1px solid #f4f6f9">' + esc(when(l.at)) + ' · <b>' + esc(l.who) + '</b> · ' + esc(l.action) + (l.what ? ' — ' + esc(l.what) : '') + '</div>'; }).join('') + '</div>' : '<p style="font-size:.82rem;color:#9aa5b1">기록이 없습니다.</p>') + '</details>';
-      Array.prototype.forEach.call(el.querySelectorAll('.cd-off'), function (b) {
-        b.onclick = function () {
-          if (!confirm(b.dataset.name + ' 님이 교회 서류를 더 이상 못 보게 할까요?')) return;
-          dashRest('rpc/church_doc_viewer_set', 'POST', { p_uid: b.dataset.uid, p_on: false }).then(loadChurchDocOwner, function (e) { alert('빼지 못했습니다: ' + e.message); });
-        };
-      });
-      function find() {
-        var q = (document.getElementById('cdQ').value || '').trim(), out = document.getElementById('cdFound');
-        if (q.length < 2) { out.innerHTML = '<p style="font-size:.82rem;color:#9aa5b1;margin:4px 0">이름을 두 글자 이상 적어 주세요.</p>'; return; }
-        dashRest('rpc/church_doc_people', 'POST', { q: q }).then(function (ps) {
-          ps = (ps || []).filter(function (p) { return !vs.some(function (v) { return v.uid === p.uid; }); });
-          out.innerHTML = ps.length ? ps.map(function (p) {
-            return '<div style="display:flex;gap:10px;align-items:center;padding:4px 0;font-size:.86rem"><b>' + esc(p.name || p.email) + '</b><span style="color:#7a8696">' + esc(p.role || '') + '</span><span style="color:#9aa5b1;font-size:.78rem">' + esc(p.email || '') + '</span><span style="flex:1"></span>' +
-              '<button type="button" class="btn btn-solid cd-on" data-uid="' + esc(p.uid) + '" data-name="' + esc(p.name || p.email) + '" style="padding:3px 10px;font-size:.8rem">볼 수 있게 지정</button></div>';
-          }).join('') : '<p style="font-size:.82rem;color:#9aa5b1;margin:4px 0">찾는 분이 없습니다(홈페이지에 가입한 분만 지정할 수 있습니다).</p>';
-          Array.prototype.forEach.call(out.querySelectorAll('.cd-on'), function (b) {
-            b.onclick = function () {
-              if (!confirm(b.dataset.name + ' 님이 고유번호증·통장 사본 같은 교회 서류를 볼 수 있게 할까요?')) return;
-              dashRest('rpc/church_doc_viewer_set', 'POST', { p_uid: b.dataset.uid, p_on: true }).then(loadChurchDocOwner, function (e) { alert('지정하지 못했습니다: ' + e.message); });
-            };
-          });
-        }, function (e) { out.innerHTML = '<p style="font-size:.82rem;color:#c0392b">찾지 못했습니다: ' + esc(e.message) + '</p>'; });
-      }
-      document.getElementById('cdFind').onclick = find;
-      document.getElementById('cdQ').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); find(); } };
-    }).catch(function (e) { el.innerHTML = '<p style="font-size:.84rem;color:#c0392b">열람자 목록을 불러오지 못했습니다: ' + esc(e.message) + '</p>'; });
+    }).catch(function () { box.innerHTML = '<p>교적을 불러오지 못했습니다.</p>'; });
   }
 
   /* ================= 교회 서류 발급 신청 (2026-12-12 목사님) =================
@@ -1286,9 +1251,10 @@ console.log('[dashboard.js] v20260705qtfallback');
     var box = document.getElementById('docReq'); if (!box) return;
     Promise.all([drq('doc_req_catalog'), drq('doc_req_mine')]).then(function (res) {
       var cat = res[0] || [], mine = res[1] || [];
-      if (!cat.length && !mine.length) { box.innerHTML = ''; return; }        // 올라온 서류가 없으면 칸을 숨긴다
+      
       var html = '<div class="form-card" style="padding:16px 18px"><h3 style="margin:0 0 6px;font-size:1rem;color:var(--accent,#1A3A2F)">📑 교회 서류 발급 신청</h3>' +
-        '<p style="margin:0 0 12px;font-size:.86rem;color:#5a6b82;line-height:1.6">고유번호증·소속증명서가 필요하시면 어디에 쓰실지 적어 신청해 주세요. 담임목사님이 확인하고 승인하시면 <b>승인 후 7일 안에 2번까지</b> 여기서 내려받으실 수 있습니다. 내려받은 서류에는 신청하신 분 이름·용도·발급일이 옅게 찍힙니다.</p>';
+        '<p style="margin:0 0 12px;font-size:.86rem;color:#5a6b82;line-height:1.6">고유번호증·소속증명서가 필요하시면 어디에 쓰실지 적어 신청해 주세요. 담임목사님이 확인하고 승인하시면 <b>승인 후 7일 안에 2번까지</b> 「내가 발급받은 문서」에서 내려받으실 수 있습니다. 내려받은 서류에는 신청하신 분 이름·용도·발급일이 옅게 찍힙니다.</p>';
+      if (!cat.length) html += '<p>지금은 신청할 수 있는 서류가 없습니다.</p>';
       if (cat.length) {
         html += '<div style="display:grid;gap:8px;background:#f7f9f6;border:1px solid #e3e8e1;border-radius:10px;padding:12px">' +
           '<label style="font-size:.86rem;font-weight:700">서류<select id="drDoc" style="display:block;width:100%;margin-top:4px;font:inherit;font-size:.95rem;border:1px solid #dde3ec;border-radius:8px;padding:8px 10px;background:#fff">' +
@@ -1296,21 +1262,7 @@ console.log('[dashboard.js] v20260705qtfallback');
           '<label style="font-size:.86rem;font-weight:700">발행 사유 <span style="font-weight:400;color:#7a8696">(어디에 내실지)</span><textarea id="drWhy" rows="2" maxlength="300" placeholder="예: 회사 연말정산 기부금 공제 서류로 제출" style="display:block;width:100%;margin-top:4px;font:inherit;font-size:.95rem;border:1px solid #dde3ec;border-radius:8px;padding:8px 10px;resize:vertical"></textarea></label>' +
           '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="btn btn-solid" id="drSend" style="padding:9px 18px">신청하기</button><span id="drMsg" style="font-size:.85rem;color:#5a6b82"></span></div></div>';
       }
-      if (mine.length) {
-        html += '<h4 style="margin:16px 0 6px;font-size:.92rem;color:var(--accent,#1A3A2F)">내 신청</h4>' +
-          mine.map(function (r) {
-            var live = r.status === '승인' && r.expires_at && new Date(r.expires_at) > new Date() && r.takes_left > 0;
-            var right = '';
-            if (live) right = '<button type="button" class="btn btn-solid dr-take" data-id="' + r.id + '" style="padding:6px 14px;font-size:.86rem;white-space:nowrap">⬇ 내려받기 (' + r.takes_left + '번 남음)</button>';
-            else if (r.status === '대기') right = '<button type="button" class="btn btn-line dr-cancel" data-id="' + r.id + '" style="padding:4px 11px;font-size:.8rem">신청 취소</button>';
-            var sub = '신청 ' + drDay(r.created_at);
-            if (r.status === '승인') sub += live ? ' · ' + drDay(r.expires_at) + '까지 받을 수 있음' : ' · ' + (r.takes_left > 0 ? '받을 수 있는 기간이 지났습니다' : '2번 모두 받으셨습니다') + ' (필요하면 다시 신청)';
-            if (r.status === '거절' && r.decide_note) sub += ' · 까닭: ' + esc(r.decide_note);
-            return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:9px 0;border-top:1px solid #f0f3f7">' +
-              '<div style="flex:1;min-width:200px"><b>' + esc(r.doc_name) + '</b> ' + drBadge(r.status) +
-              '<div style="font-size:.8rem;color:#7a8696;margin-top:3px">용도: ' + esc(r.purpose) + '</div><div style="font-size:.78rem;color:#9aa5b1">' + sub + '</div></div>' + right + '</div>';
-          }).join('');
-      }
+      drawMine(mine);
       box.innerHTML = html + '</div>';
       var send = document.getElementById('drSend');
       if (send) send.onclick = function () {
@@ -1318,21 +1270,39 @@ console.log('[dashboard.js] v20260705qtfallback');
         if (why.length < 4) { msg.style.color = '#c0392b'; msg.textContent = '발행 사유를 적어 주세요.'; return; }
         send.disabled = true; msg.style.color = '#5a6b82'; msg.textContent = '보내는 중…';
         drq('doc_req_apply', { p_doc_key: document.getElementById('drDoc').value, p_purpose: why }).then(function () {
-          alert('신청했습니다. 담임목사님이 확인하시면 이 칸에 [내려받기] 단추가 생깁니다.'); loadDocReq();
+          alert('신청했습니다. 담임목사님이 확인하시면 「내가 발급받은 문서」에 [내려받기] 단추가 생깁니다.'); loadDocReq();
         }, function (e) { send.disabled = false; msg.style.color = '#c0392b'; msg.textContent = e.message; });
       };
-      Array.prototype.forEach.call(box.querySelectorAll('.dr-cancel'), function (b) {
-        b.onclick = function () { if (!confirm('이 신청을 취소할까요?')) return; drq('doc_req_cancel', { p_id: +b.dataset.id }).then(loadDocReq, function (e) { alert(e.message); }); };
-      });
-      Array.prototype.forEach.call(box.querySelectorAll('.dr-take'), function (b) {
-        b.onclick = function () {
-          if (!confirm('내려받으면 남은 횟수가 하나 줄어듭니다. 지금 받을까요?')) return;
-          var t = b.textContent; b.disabled = true; b.textContent = '준비 중…';
-          docReqDownload(+b.dataset.id).then(function () { setTimeout(loadDocReq, 800); }, function (e) { b.disabled = false; b.textContent = t; alert('받지 못했습니다: ' + e.message); });
-        };
-      });
-      if (location.hash === '#docReq') setTimeout(function () { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 200);
-    }).catch(function () { box.innerHTML = ''; });
+    }).catch(function () {
+      box.innerHTML = '<p>서류 신청 칸을 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.</p>';
+      var m = document.getElementById('myReqs'); if (m) m.innerHTML = '<p>신청 내역을 불러오지 못했습니다.</p>';
+    });
+  }
+
+  // 내 신청: 어디까지 갔는지는 「신청 내역」에, 받을 수 있는 서류는 「내가 발급받은 문서」 맨 위에
+  var DOCN = { file: 0, take: 0 };
+  function docCount(k, n) { DOCN[k] = n; setV('docs', DOCN.take ? '받을 것 ' + DOCN.take : DOCN.file ? DOCN.file + '건' : '', !!DOCN.take); }
+  function drawMine(mine) {
+    var live = function (r) { return r.status === '승인' && r.expires_at && new Date(r.expires_at) > new Date() && r.takes_left > 0; };
+    var take = document.getElementById('docTake'), list = document.getElementById('myReqs'), L = mine.filter(live), W = mine.filter(function (r) { return r.status === '대기'; }).length;
+    docCount('take', L.length); setV('myreq', W ? '진행 중 ' + W : '');
+    if (take) take.innerHTML = L.map(function (r) { return li(esc(r.doc_name), drDay(r.expires_at) + '까지 ' + r.takes_left + '번 받을 수 있습니다', '<button type="button" class="dn-b on dr-take" data-id="' + r.id + '">내려받기</button>'); }).join('');
+    if (list) list.innerHTML = mine.map(function (r) {
+      var sub = '용도: ' + esc(r.purpose) + '<br>신청 ' + drDay(r.created_at);
+      if (r.status === '승인') sub += '<br>' + (live(r) ? '「내가 발급받은 문서」에서 내려받으세요' : (r.takes_left > 0 ? '받을 수 있는 기간이 지났습니다' : '2번 모두 받으셨습니다') + ' (필요하면 다시 신청)');
+      if (r.status === '거절' && r.decide_note) sub += '<br>까닭: ' + esc(r.decide_note);
+      return li(esc(r.doc_name) + ' ' + drBadge(r.status), sub, r.status === '대기' ? '<button type="button" class="dn-b dr-cancel" data-id="' + r.id + '">신청 취소</button>' : '');
+    }).join('') || '<p>신청한 서류가 없습니다.</p>';
+    if (list) Array.prototype.forEach.call(list.querySelectorAll('.dr-cancel'), function (b) {
+      b.onclick = function () { if (!confirm('이 신청을 취소할까요?')) return; drq('doc_req_cancel', { p_id: +b.dataset.id }).then(loadDocReq, function (e) { alert(e.message); }); };
+    });
+    if (take) Array.prototype.forEach.call(take.querySelectorAll('.dr-take'), function (b) {
+      b.onclick = function () {
+        if (!confirm('내려받으면 남은 횟수가 하나 줄어듭니다. 지금 받을까요?')) return;
+        var t = b.textContent; b.disabled = true; b.textContent = '준비 중…';
+        docReqDownload(+b.dataset.id).then(function () { setTimeout(loadDocReq, 800); }, function (e) { b.disabled = false; b.textContent = t; alert('받지 못했습니다: ' + e.message); });
+      };
+    });
   }
 
   /* 내려받기: 횟수 하나 쓰기 → 2분짜리 허락으로 1분짜리 열람 주소 → 그림이면 글씨를 찍어 저장 */
@@ -1395,7 +1365,8 @@ console.log('[dashboard.js] v20260705qtfallback');
       return drq('doc_req_list').then(function (rows) {
         rows = rows || [];
         var wait = rows.filter(function (r) { return r.status === '대기'; }), done = rows.filter(function (r) { return r.status !== '대기'; });
-        if (!rows.length) { box.innerHTML = ''; return; }
+        setV('docown', wait.length ? '대기 ' + wait.length : rows.length ? '대기 없음' : '', !!wait.length);
+        if (!rows.length) { box.innerHTML = '<p>들어온 신청이 없습니다.</p>'; return; }
         function who(r) { return esc(r.member_name || r.name || '(이름 없음)') + (r.role ? ' <span style="color:#7a8696;font-size:.8rem">' + esc(r.role) + '</span>' : ''); }
         var html = '<div class="form-card" style="padding:16px 18px;' + (wait.length ? 'border:2px solid #d9a441;' : '') + '"><h3 style="margin:0 0 6px;font-size:1rem;color:var(--accent,#1A3A2F)">📥 서류 발급 신청' + (wait.length ? ' <span style="background:#c0392b;color:#fff;border-radius:999px;padding:1px 9px;font-size:.8rem">' + wait.length + '</span>' : '') + '</h3>' +
           '<p style="margin:0 0 10px;font-size:.84rem;color:#5a6b82">승인하시면 그분이 7일 안에 2번까지 내려받습니다. 받은 서류에는 이름·용도·발급일이 찍힙니다.</p>';
@@ -1413,20 +1384,19 @@ console.log('[dashboard.js] v20260705qtfallback');
         box.innerHTML = html + '</div>';
         Array.prototype.forEach.call(box.querySelectorAll('.dro-ok'), function (b) {
           b.onclick = function () {
-            if (!confirm(b.dataset.name + ' 님의 신청을 승인할까요? (7일 안에 2번 내려받을 수 있게 됩니다)')) return;
-            drq('doc_req_decide', { p_id: +b.dataset.id, p_ok: true }).then(loadDocReqOwner, function (e) { alert('승인하지 못했습니다: ' + e.message); });
+            if (!confirm(b.dataset.name + '님의 신청을 승인할까요? (7일 안에 2번 내려받을 수 있게 됩니다)')) return;
+            drq('doc_req_decide', { p_id: +b.dataset.id, p_ok: true }).then(refreshOwner, function (e) { alert('승인하지 못했습니다: ' + e.message); });
           };
         });
         Array.prototype.forEach.call(box.querySelectorAll('.dro-no'), function (b) {
           b.onclick = function () {
-            var why = prompt(b.dataset.name + ' 님께 보일 거절 까닭을 적어 주세요(비워도 됩니다).', '');
+            var why = prompt(b.dataset.name + '님께 보일 거절 까닭을 적어 주세요(비워도 됩니다).', '');
             if (why === null) return;
-            drq('doc_req_decide', { p_id: +b.dataset.id, p_ok: false, p_note: why }).then(loadDocReqOwner, function (e) { alert('거절하지 못했습니다: ' + e.message); });
+            drq('doc_req_decide', { p_id: +b.dataset.id, p_ok: false, p_note: why }).then(refreshOwner, function (e) { alert('거절하지 못했습니다: ' + e.message); });
           };
         });
-        if (location.hash === '#docReqOwner') setTimeout(function () { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 200);
       });
-    }).catch(function () { box.innerHTML = ''; });
+    }).catch(function () { box.innerHTML = '<p>불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.</p>'; });
   }
 
   /* ================= 받은 메시지 (최고 운영자만, 2026-10-07) =================
@@ -1439,6 +1409,7 @@ console.log('[dashboard.js] v20260705qtfallback');
         rows = rows || [];
         var open = rows.filter(function (m) { return !m.checked_at; });
         var done = rows.filter(function (m) { return m.checked_at; }).slice(0, 15);
+        setV('msg', open.length ? '새 글 ' + open.length : rows.length ? '모두 확인' : '', !!open.length);
         function when(t) { var x = new Date(t); return isNaN(x) ? '' : (x.getMonth() + 1) + '월 ' + x.getDate() + '일 ' + ('0' + x.getHours()).slice(-2) + ':' + ('0' + x.getMinutes()).slice(-2); }
         function item(m) {
           return '<div class="om-item' + (m.checked_at ? ' done' : '') + '">' +
@@ -1461,12 +1432,12 @@ console.log('[dashboard.js] v20260705qtfallback');
           b.onclick = function () {
             b.disabled = true; b.textContent = '저장 중…';
             dashRest('site_messages?id=eq.' + b.dataset.id, 'PATCH', { checked_at: new Date().toISOString() })
-              .then(loadOwnerMessages)
+              .then(refreshOwner)
               .catch(function () { b.disabled = false; b.textContent = '다시 시도'; });
           };
         });
       });
-    }).catch(function () { box.innerHTML = ''; });
+    }).catch(function () { box.innerHTML = '<p>불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.</p>'; });
   }
 
   /* ================= 가계도 ================= */
@@ -1543,7 +1514,7 @@ console.log('[dashboard.js] v20260705qtfallback');
     var url = window.SUPABASE_URL, ak = window.SUPABASE_ANON_KEY, tok = (window.WPF && WPF.token && WPF.token());
     var uid = sbUser() && sbUser().id;
     if (!uid || !tok) { el.querySelector('#qtProgGrid').innerHTML = ''; return; }
-    fetch(url + '/rest/v1/qt_checks?select=check_date&order=check_date.asc', { headers: { apikey: ak, Authorization: 'Bearer ' + tok } })
+    fetch(url + '/rest/v1/qt_checks?select=check_date&user_id=eq.' + uid + '&order=check_date.asc', { headers: { apikey: ak, Authorization: 'Bearer ' + tok } })
       .then(function (r) { return r.ok ? r.json() : []; })
       .then(function (checks) {
         var dates = (checks || []).map(function (c) { return c.check_date; }).filter(Boolean);
@@ -1590,6 +1561,7 @@ console.log('[dashboard.js] v20260705qtfallback');
       var grid = el.querySelector('#qtProgGrid'); if (!grid) return;
       var detail = el.querySelector('#qtProgDetail');
       var totalCovered = BIBLE_OT.concat(BIBLE_NT).filter(function (b) { return covered[b]; }).length;
+      setV('qtprog', totalCovered + '권');
       grid.innerHTML =
         '<p style="font-size:.85rem;color:#3a4a63;margin:0 0 10px;font-weight:600;">' + totalCovered + ' / 66권 커버</p>' +
         '<div style="margin-bottom:6px;font-size:.76rem;color:#9aa5b1;font-weight:700;">구약</div>' + grpHTML(BIBLE_OT, covered) +

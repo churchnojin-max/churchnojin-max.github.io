@@ -63,13 +63,3 @@ html:not(:has(#home)) #dashRoot #dashQtFull .form-card{background:#fff!important
 /* 휴대폰: 문서 표를 한 건씩 세로로 쌓는다 */
 @media(max-width:600px){:is(#myDocs,#churchDocs) table.fin-table,:is(#myDocs,#churchDocs) .fin-table tbody,:is(#myDocs,#churchDocs) .fin-table tr,:is(#myDocs,#churchDocs) .fin-table td{display:block;width:auto}:is(#myDocs,#churchDocs) .fin-table thead{display:none}:is(#myDocs,#churchDocs) .fin-table tr{padding:10px 0;border-bottom:1px solid var(--ln)}:is(#myDocs,#churchDocs) .fin-table td{border:0;padding:3px 0;text-align:left!important}:is(#myDocs,#churchDocs) .fin-table td:empty{display:none}#churchDocs button{white-space:nowrap}
 #churchDocs .fin-table td:nth-child(2)::before{content:"발급일 "}#churchDocs .fin-table td:nth-child(3):not(:empty)::before{content:"메모 "}#churchDocs .fin-table td:nth-child(4)::before{content:"올린 날 "}}
-
-/* 시험 화면 표시 */
-html.ck-wait body > section { visibility: hidden; }
-body.ck { padding-bottom: 76px; }
-.ck-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9000; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; padding: 10px 14px; background: #BFA06C; color: #14251d; font-size: 1rem; line-height: 1.4; }
-.ck-bar a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid #14251d; border-radius: 10px; color: #14251d; text-decoration: none; }
-.ck-bar a[aria-current] { background: #14251d; color: #fff; }
-.ck-say { position: fixed; left: 50%; top: 110px; transform: translateX(-50%); z-index: 2147483000; max-width: 88vw; padding: 16px 22px; border-radius: 12px; background: #7A2A18; color: #fff; font-size: 1.1rem; font-weight: 700; line-height: 1.5; }
-.ck-say[hidden] { display: none; }
-@media (max-width: 480px) { body.ck { padding-bottom: 118px; } .ck-bar span { display: none; } .ck-bar { gap: 6px; } .ck-bar a { padding: 0 10px; } }

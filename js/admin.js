@@ -371,6 +371,9 @@
     const taxMsg = document.getElementById("taxMsg");
     if (!taxBox || !openBtn || !taxForm) return;
     taxBox.hidden = false;
+    // 온라인 신청을 켜고 끄는 값은 js/config.js 의 TAX_APPLY_OPEN 하나뿐(2026-12-29). 꺼져 있으면 재정부 문의 안내만 보인다
+    const taxOpen = window.TAX_APPLY_OPEN === true;
+    taxBox.querySelectorAll("[data-tax]").forEach((e) => { e.hidden = (e.dataset.tax === "on") !== taxOpen; });
 
     const meta = me.user_metadata || {};
     taxForm.elements.name.value = (mineRow && mineRow.name) || meta.name || meta.full_name || "";
@@ -394,13 +397,13 @@
 
     // 상단 메뉴 '연말정산'(admin.html#tax)으로 들어오면 신청서 자동 열기
     if (location.hash === "#tax") {
-      taxForm.hidden = false;
-      openBtn.textContent = "신청서 닫기";
+      if (taxOpen) { taxForm.hidden = false; openBtn.textContent = "신청서 닫기"; }
       try { taxBox.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
     }
 
     taxForm.onsubmit = async (e) => {
       e.preventDefault();
+      if (!taxOpen) return;
       const payload = {
         user_id: me.id,
         name: taxForm.elements.name.value.trim(),

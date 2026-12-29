@@ -84,6 +84,9 @@
 
       <!-- 연말정산 신청 (로그인 시에만 표시) -->
       <div class="form-card" id="taxBox" hidden style="max-width:640px;margin-bottom:34px;background:var(--paper-alt);">
+        <div data-tax="off"><h3 class="sub-title" style="text-align:left;margin-bottom:6px;">기부금영수증</h3><p style="margin-bottom:0;">연말정산용 기부금영수증은 재정부로 문의 바랍니다.</p></div>
+        <!-- 신청 단추와 신청서: js/config.js 의 TAX_APPLY_OPEN 이 true 일 때만 보인다 -->
+        <div data-tax="on" hidden>
         <h3 class="sub-title" style="text-align:left;margin-bottom:6px;">연말정산(기부금 영수증) 신청</h3>
         <p style="color:var(--ink-soft);font-size:.9rem;margin-bottom:16px;">아래 정보로 신청하시면 교회에서 기부금 영수증 발급을 도와드립니다.</p>
         <button type="button" class="btn btn-line" id="taxOpenBtn">연말정산 신청하기</button>
@@ -105,6 +108,7 @@
             <span class="profile-msg" id="taxMsg"></span>
           </div>
         </form>
+        </div>
       </div>
 
       <div id="memberList"><p class="qt-loading">확인 중입니다…</p></div>
@@ -121,12 +125,12 @@
 
   <script src="js/brand.js?v=1"></script>
 
-  <script src="js/config.js?v=20261120lib"></script>
+  <script src="js/config.js?v=20261229tax"></script>
   <script src="js/bulletins.js?v=20261005member"></script>
-  <script src="js/layout.js?v=20261229ord"></script>
+  <script src="js/layout.js?v=20261229docs"></script>
   <script src="js/counsel.js?v=20261010guest"></script>
   <script src="js/main.js?v=20261126word"></script>
-  <script src="js/admin.js?v=20261004merge"></script>
+  <script src="js/admin.js?v=20261229tax"></script>
   <script src="js/account.js?v=20261010cap"></script>
   <script src="js/finance-api.js?v=20261010cap"></script>
   <script src="js/finance-member.js?v=20261008apply"></script>

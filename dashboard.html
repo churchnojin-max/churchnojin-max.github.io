@@ -15,30 +15,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+KR:wght@400;600;700&family=Cormorant+Garamond:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css?v=20261121pair" />
   <style>
-    .dash-divider{max-width:680px;width:100%;margin:0 auto 26px;border:none;border-top:1px solid var(--line,#e3e7ee)}
-    /* 대시보드 내 모든 박스의 폭을 QT 진행표(.form-card 기본 680px)와 동일하게 정렬 */
-    #dashRoot .form-card,
-    #dashRoot .home-sermon,
-    #dashRoot .qt-today,
-    #dashRoot .qt-listen-wrap,
-    #dashRoot .hb-card{max-width:680px;width:100%;margin-left:auto;margin-right:auto;box-sizing:border-box}
-    .hb-card{max-width:860px;margin:0 auto;border:1px solid var(--line,#e3e7ee);border-radius:16px;overflow:hidden;box-shadow:0 4px 20px rgba(26,58,47,.07)}
-    .hb-hd{display:flex;justify-content:space-between;align-items:center;background:var(--accent,#1A3A2F);color:#fff;padding:14px 26px}
-    .hb-hd-week{font-weight:700;font-size:.9rem;letter-spacing:.04em}
-    .hb-hd-date{font-size:.84rem;color:rgba(255,255,255,.75)}
-    .hb-body{display:grid;grid-template-columns:1fr 1fr;background:#fff}
-    .hb-col{padding:22px 24px}
-    .hb-col:first-child{border-right:1px solid var(--line,#e3e7ee)}
-    .hb-col-title{font-size:.74rem;font-weight:700;color:var(--accent,#1A3A2F);text-transform:uppercase;letter-spacing:.07em;margin:0 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line,#e3e7ee)}
-    .hb-order{margin:0;padding-left:18px;font-size:.84rem;line-height:1.9;color:var(--ink,#1a2332)}
-    .hb-extra{margin:0 0 14px;padding-left:0;list-style:none;font-size:.83rem;line-height:1.85;color:var(--ink-soft,#7b8794)}
-    .hb-extra li::before{content:"▸ ";color:var(--accent,#1A3A2F);font-size:.8rem}
-    .hb-news{margin:0;padding-left:0;list-style:none;font-size:.82rem;line-height:1.75}
-    .hb-news li{padding:3px 0;border-bottom:1px dashed #eef1f5}
-    .hb-news li:last-child{border-bottom:none}
-    .hb-news strong{color:var(--accent,#1A3A2F);margin-right:5px}
-    .hb-ft{border-top:1px solid var(--line,#e3e7ee);padding:14px 24px;text-align:center;background:#fafbfd}
-    @media(max-width:640px){.hb-body{grid-template-columns:1fr}.hb-col:first-child{border-right:none;border-bottom:1px solid var(--line,#e3e7ee)}}
     .qtc-card{padding:26px 28px}
     .qtc-badge{display:inline-block;font-size:.78rem;font-weight:700;color:#fff;background:var(--accent,#1A3A2F);padding:5px 14px;border-radius:20px;letter-spacing:.03em}
     .qtc-title{font-family:"Noto Serif KR",serif;font-size:1.35rem;line-height:1.5;color:var(--ink,#1a1a1a);margin:14px 0 4px;word-break:keep-all}
@@ -64,17 +40,17 @@
     }
   </style>
   <link rel="stylesheet" href="css/refresh.css?v=20261209lx16" />
+  <link rel="stylesheet" href="css/dashboard.css?v=20261229" />
 </head>
 <body>
 
-  <section class="page-hero">
-    <p class="ph-eyebrow">MY DASHBOARD</p>
+  <section class="page-hero dn-hero">
     <h1>대시보드</h1>
-    <p>오늘의 큐티부터 헌금·가계도까지, 나의 신앙 여정을 한눈에 확인하세요. (정회원 전용)</p>
+    <p id="dashDate"></p>
   </section>
 
   <section class="block">
-    <div class="container" style="max-width:900px">
+    <div class="container dn-wrap">
       <div id="dashRoot"><p class="qt-loading">확인 중입니다…</p></div>
     </div>
   </section>
@@ -92,14 +68,14 @@
 
   <script src="js/brand.js?v=1"></script>
 
-  <script src="js/config.js?v=20261120lib"></script>
+  <script src="js/config.js?v=20261229tax"></script>
   <script src="js/bulletins.js?v=20261005member"></script>
-  <script src="js/layout.js?v=20261229ord"></script>
+  <script src="js/layout.js?v=20261229docs"></script>
   <script src="js/main.js?v=20261126word"></script>
   <script src="js/finance-api.js?v=20261010cap"></script>
   <script src="js/bible-plan-data.js?v=20260730"></script>
   <script src="js/bible-plan-notes.js?v=20261002kjv"></script>
   <script src="js/upload.js?v=20261005conti"></script>
-  <script src="js/dashboard.js?v=20261226"></script>
+  <script src="js/dashboard.js?v=20261229new"></script>
 </body>
 </html>

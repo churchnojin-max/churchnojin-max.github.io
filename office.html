@@ -58,8 +58,11 @@
       <div class="block-head">
         <span class="eyebrow2">DONATION RECEIPT</span>
         <h2>기부금영수증</h2>
-        <p>연말정산에 쓰실 기부금영수증을<br />온라인으로 신청하실 수 있습니다.</p>
+        <div data-tax="off"><p>연말정산용 기부금영수증은<br />재정부로 문의 바랍니다.</p></div>
+        <div data-tax="on" hidden><p>연말정산에 쓰실 기부금영수증을<br />온라인으로 신청하실 수 있습니다.</p></div>
       </div>
+      <!-- 신청 순서와 단추: js/config.js 의 TAX_APPLY_OPEN 이 true 일 때만 보인다 -->
+      <div data-tax="on" hidden>
       <ol class="office-steps">
         <li><span class="os-num">1</span><strong>로그인</strong><p>홈페이지 오른쪽 위 ‘로그인’을 눌러 들어오세요.</p></li>
         <li><span class="os-num">2</span><strong>내 정보</strong><p>내 이름을 누르면 ‘내 정보’ 화면이 열립니다.</p></li>
@@ -68,6 +71,7 @@
       </ol>
       <div class="office-actions">
         <a class="btn btn-solid" href="admin.html#tax">기부금영수증 신청하러 가기</a>
+      </div>
       </div>
     </div>
   </section>
@@ -146,8 +150,9 @@
   <script src="js/office-sketch.js?v=20261002small"></script>
   <script src="js/church.js?v=20260926denom"></script>
   <script src="js/brand.js?v=1"></script>
-  <script src="js/config.js?v=20261120lib"></script>
-  <script src="js/layout.js?v=20261229ord"></script>
+  <script src="js/config.js?v=20261229tax"></script>
+  <script>document.querySelectorAll("[data-tax]").forEach(function (e) { e.hidden = (e.dataset.tax === "on") !== (window.TAX_APPLY_OPEN === true); });</script>
+  <script src="js/layout.js?v=20261229docs"></script>
   <script src="js/counsel.js?v=20261010guest"></script>
   <script src="js/upload.js?v=20261005conti"></script>
   <script src="js/notices.js?v=20261004board"></script>

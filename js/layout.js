@@ -65,6 +65,8 @@
       { href: "receipt.html", label: "영수증 올리기", perm: "!canClaims" },
       { href: "gyojeok.html", label: "교적관리", perm: "canGyojeok" },
       { href: "affairs.html", label: "목회행정", perm: "canAffairs|canWorship" },
+      // 교회 서류(2026-12-29 목사님): 대시보드에서 옮김. 목사님과 목사님이 지정한 분만(church_docs_me)
+      { href: "church-docs.html", label: "교회 서류", perm: "!churchDocs" },
       // 목회도구(2026-12-01 목사님): 옛 '주보 제작 및 배포' 자리. 주보는 PC 의 목회도구에서 만들고 바로 올린다.
       // tool.html 이 nojin-tool: 링크로 이 PC 의 목회도구를 연다(목회도구\홈페이지에서_열기_등록.ps1 로 PC 마다 한 번 등록)
       { href: "tool.html", label: "목회도구", perm: "canWorship" },
@@ -936,6 +938,8 @@
               .then((r) => (r.ok ? r.json() : null))
               .then((rows) => ({ isAdmin: !!(rows && rows.length) }));
           })
+          .then((p) => fetch(window.SUPABASE_URL + "/rest/v1/rpc/church_docs_me", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers), body: "{}" })
+            .then((r) => (r.ok ? r.json() : null)).then((d) => Object.assign({}, p, { churchDocs: !!(d && d.view) }), () => p))
           .then(applyWorkPerms)
           .catch(() => {});
         // (위임식 준비 점검판 '내 할 일' 단추는 2026-10-31 위임식 뒤 내림 — 원본은 D:\클코저장소\위임식_20261031\홈페이지_보관\점검판, git b007ced)
