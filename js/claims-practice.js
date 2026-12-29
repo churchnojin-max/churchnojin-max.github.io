@@ -1,6 +1,6 @@
 /* claims-practice.js — 「재정 청구 연습하기」 (2026-12-27 목사님: 위원장들이 먼저 연습해 보게)
  * 손으로 고치지 말 것: D:\클코저장소\재정부전산화\단계별청구\연습판_만들기.py 가 js/claims.js 로 만든다.
- * 권한은 서버의 my_perms().practice (supabase/fin_practice_20261227.sql). 연습 내용은 서버에 보내지 않는다. */
+ * 권한은 서버의 my_perms().practice (supabase/fin_practice_20261227.sql). 연습 내용은 서버에 보내지 않고 횟수만 센다(fin_practice_count_20261229.sql). */
 (function () {
   "use strict";
   var SB = function () { return (window.SUPABASE_URL || "").replace(/\/$/, ""); };
@@ -12,7 +12,7 @@
   var pad = function (n) { return String(n).padStart(2, "0"); };
   var today = function () { var d = new Date(); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); };
   var fmtT = function (iso) { var d = new Date(iso); return isNaN(d) ? "" : d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); };
-  var STATUS = { 1: "제출됨 · 재정부 확인 기다림", 2: "재정부 확인 · 담임목사 결재 기다림", 3: "결재 완료 · 지급 기다림", 4: "지급 완료", 9: "반려" };
+  var STATUS = { 1: "상신 · 재정부 검토 대기", 2: "검토 완료 · 담임목사 결재 대기", 3: "결재 완료 · 지급 대기", 4: "지급 완료", 9: "반려" };
   // 지출 청구서 양식(2026-12-19 목사님 최종본 — PC 영수증청구\도구\만들기.py 와 같은 모양): 항목 다섯 가지, 줄마다 결제
   var CATS = ["비품·시설보수", "목활비", "차량유지보수", "주유비", "기타"];
   var PAYS = ["롯데카드", "KB카드", "신한카드", "하나카드", "삼성카드", "네이버페이", "카카오페이", "현금", "계좌이체"];
@@ -46,7 +46,7 @@
   var BUD = [];        // 지출 예산 목: {code, dept, item, amt}
   var INC = [];        // 수입(헌금) 계정 이름
   var CLAIMS = [];     // 청구서들(줄·기록 포함)
-  var SPENT = {};      // 계정 이름 -> 올해 지출 장부 합계
+  var SPENT = {};      // 계정 이름 -⁠> 올해 지출 장부 합계
   var SVC = [];        // 예배 이름
   var MEMBERS = null;  // 헌금 계수 이름 찾기용 [{name,key}]
   var FY = { from: "", to: "", label: "" };
@@ -108,7 +108,8 @@
   function myTurn(c) { return (P.finStaff && (c.status === 1 || c.status === 3)) || (P.isOwner && c.status === 2); }
   function render() {
     var wait = CLAIMS.filter(myTurn).length;
-    var list = [["claim", "🧾 영수증 청구"], ["mine", "📋 내 청구"]];
+    var list = [["claim", "🧾 지출 청구"], ["mine", "📋 청구 내역"]];
+    if (P.isOwner) list.splice(1, 0, ["own", "👤 담임목사 청구"]);
     if (P.finStaff) list.push(["approve", "✍️ 결재함" + (wait ? '<span class="badge">' + wait + "</span>" : "")], ["offer", "💰 헌금 계수"]);
     list.push(["budget", "📊 예산 현황"]);
     if (!list.some(function (t) { return t[0] === TAB; })) TAB = "claim";
@@ -116,12 +117,13 @@
       '<div class="clm-tabs">' + list.map(function (t) { return '<button data-t="' + t[0] + '" class="' + (t[0] === TAB ? "on" : "") + '">' + t[1] + "</button>"; }).join("") +
       '<a href="finance.html" class="mut" style="margin-left:auto;align-self:center;font-size:.9rem">📒 장부·결산은 재정관리에서 →</a></div><div id="clmMain"></div>';
     root.querySelector(".clm-tabs").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; TAB = b.dataset.t; render(); };
-    ({ claim: vClaim, mine: vMine, approve: vApprove, offer: vOffer, budget: vBudget })[TAB]();
+    OWNTAB = TAB === "own";
+    ({ claim: vClaim, own: vClaim, mine: vMine, approve: vApprove, offer: vOffer, budget: vBudget })[TAB]();
   }
   function main() { return root.querySelector("#clmMain"); }
   function reload(tab) { return Promise.all([loadClaims(), loadBudget()]).then(loadSpent).then(function () { if (tab) TAB = tab; render(); }); }
 
-  // ───────── 1. 영수증 청구 (단계별, 2026-12-27 목사님: 위원회 -> 부서 -> 항목 · 사용처 · 받을 계좌 · 영수증 · 청구) ─────────
+  // ───────── 1. 영수증 청구 (단계별, 2026-12-27 목사님: 위원회 -⁠> 부서 -⁠> 항목 · 사용처 · 받을 계좌 · 영수증 · 청구) ─────────
   // 2027 조직표(6판) 지출 세부 그대로. 사례비는 영수증으로 청구하는 돈이 아니라서 뺐다.
   var ORG = [
     { name: "예배·교육위원회", depts: [
@@ -139,21 +141,35 @@
     { name: "자치기관", depts: [
       { name: "엘림회", items: ["엘림회"] }, { name: "남전도회", items: ["남전도회"] }, { name: "여전도회", items: ["여전도회"] }] }
   ];
-  var STEPS = ["어디에 쓴 돈", "사용처·계좌", "영수증 사진", "확인하고 청구"];
+  var STEPS = ["예산과목", "사용처·계좌", "증빙서류", "확인·상신"];
+  // 담임목사 본인 청구(2026-12-29 목사님: "내가 내 거 지출 청구를 못하니까"): 본인은 검토·결재하지 않고 재정부장이 전결한다.
+  var OWN_ITEMS = [["재정부", "목회 지원", "목회활동비"], ["재정부", "목회 지원", "목회도서비"], ["재정부", "목회 지원", "목회수양비"], ["재정부", "목회 지원", "후생비"], ["재정부", "목회 지원", "자녀교육비"], ["재정부", "사역지원", "선물"], ["재정부", "사역지원", "접대비"]];
+  var OWNTAB = false;
+  function isOwn(c) { return !!c.own || OWNERS.indexOf(c.claimant) >= 0; }
+  function stText(c) { return isOwn(c) ? { 1: "상신 · 재정부장 전결 대기", 3: "전결 완료 · 지급 대기", 4: "지급 완료", 9: "반려" }[c.status] || STATUS[c.status] : STATUS[c.status]; }
+  function actName(a, own) { return a === "제출" ? "상신" : a === "재정부 확인" ? (own ? "재정부장 전결" : "재정부 검토") : a === "최종 결재" ? "담임목사 결재" : a; }
+  function apprLine(c) {   // 결재란: 상신 | 재정부 검토 | 담임목사 결재 | 지급
+    var own = isOwn(c), log = function (re) { return (c.log || []).filter(function (g) { return re.test(g.act); }).pop(); };
+    var cell = function (g) { return g ? (g.sig ? '<img class="sig" src="' + g.sig + '" alt="서명">' : "<b>" + esc(g.who_name) + "</b>") + "<small>" + esc(fmtT(g.at).slice(5, 16)) + "</small>" : ""; };
+    var heads = ["상신", own ? "재정부장" : "재정부 검토", "담임목사", "지급"], rv = log(/^재정부 확인/);
+    var cells = [cell(log(/^제출/)), (own ? '<em>전결</em>' : "") + cell(rv), own ? "" : cell(log(/^최종 결재/)), cell(log(/^지급 완료/))];
+    return '<table class="appr"><tr>' + heads.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr><tr>" + cells.map(function (x, i) { return "<td" + (own && i === 2 ? ' class="slash"' : "") + ">" + x + "</td>"; }).join("") + "</tr></table>" +
+      (own ? '<div class="mut">담임목사 본인 청구라서 재정부장이 전결합니다.</div>' : "");
+  }
   var DONE = null;
   function orgOf(list, name) { return list.filter(function (x) { return x.name === name; })[0] || null; }
   function newDraft() {
-    var d = { step: 1, comm: "", dept: "", item: "", code: "", title: "", account: "", memo: "", lines: [] };
+    var d = { own: OWNTAB, step: 1, comm: "", dept: "", item: "", code: "", title: "", account: "", memo: "", lines: [] };
     var last = CLAIMS.filter(function (c) { return c.claimant === ME.uid && c.bank_account; })[0];
     if (last) d.account = last.bank_account;
     return d;
   }
-  function whereText(d) { return [d.comm, d.dept, d.item === d.dept ? "" : d.item].filter(Boolean).join(" -> "); }
+  function whereText(d) { return [d.comm, d.dept, d.item === d.dept ? "" : d.item].filter(Boolean).join(" -⁠> "); }
   function missing(n) {   // 그 단계에서 아직 빠진 것(없으면 "")
     var d = DRAFT;
-    if (n === 1) return !d.comm ? "위원회를 눌러 주세요." : !d.dept ? "부서를 눌러 주세요." : !d.item ? "항목을 눌러 주세요." : "";
-    if (n === 2) return !d.title.trim() ? "사용처를 적어 주세요." : !d.account.trim() ? "받을 계좌를 적어 주세요." : "";
-    if (n === 3) return !d.lines.length ? "영수증을 올려 주세요." : d.lines.some(function (l) { return !(+l.amt > 0); }) ? "금액이 비어 있는 줄이 있습니다." : "";
+    if (n === 1) return !d.comm ? "위원회를 눌러 주세요." : !d.dept ? "부서를 눌러 주세요." : !d.item ? "예산과목을 눌러 주세요." : "";
+    if (n === 2) return !d.title.trim() ? "사용처를 적어 주세요." : !d.account.trim() ? "지급계좌를 적어 주세요." : "";
+    if (n === 3) return !d.lines.length ? "증빙서류(영수증)를 올려 주세요." : d.lines.some(function (l) { return !(+l.amt > 0); }) ? "금액이 비어 있는 줄이 있습니다." : "";
     return missing(1) || missing(2) || missing(3);
   }
   function pick(kind, list, cur) {
@@ -161,45 +177,49 @@
   }
   function vClaim() {
     if (DONE) return vDone();
-    if (!DRAFT) DRAFT = newDraft();
+    if (!DRAFT || !!DRAFT.own !== OWNTAB) DRAFT = newDraft();
     var d = DRAFT, n = d.step, h = "";
     var C = orgOf(ORG, d.comm), D = C && orgOf(C.depts, d.dept);
-    if (n === 1) {
-      h = "<h2>1단계. 어디에 쓴 돈인가요?</h2>" +
+    if (n === 1 && d.own) {
+      h = "<h2>1단계. 예산과목 선택</h2>" + '<div class="ask">담임목사 청구 과목을 눌러 주세요</div>' + pick("own", OWN_ITEMS.map(function (o) { return { name: o[2] }; }), d.item) +
+        (d.item ? '<div class="chosen">예산과목: <b>' + esc(whereText(d)) + "</b></div>" : "");
+    } else if (n === 1) {
+      h = '<h2>1단계. 예산과목 선택</h2><div class="mut">어디에 쓴 돈인지 고릅니다.</div>' +
         '<div class="ask">① 위원회를 눌러 주세요</div>' + pick("comm", ORG.map(function (c) { return { name: c.name, sub: "" }; }), d.comm) +
         (C ? '<div class="ask">② ' + esc(C.name) + "의 부서를 눌러 주세요</div>" + pick("dept", C.depts, d.dept) : "") +
-        (D && D.items.length > 1 ? '<div class="ask">③ ' + esc(D.name) + "의 예산 항목을 눌러 주세요</div>" + pick("item", D.items.map(function (i) { return { name: i }; }), d.item) : "") +
-        (d.item ? '<div class="chosen">고른 곳: <b>' + esc(whereText(d)) + "</b></div>" : "");
+        (D && D.items.length > 1 ? '<div class="ask">③ ' + esc(D.name) + "의 예산과목을 눌러 주세요</div>" + pick("item", D.items.map(function (i) { return { name: i }; }), d.item) : "") +
+        (d.item ? '<div class="chosen">예산과목: <b>' + esc(whereText(d)) + "</b></div>" : "");
     } else if (n === 2) {
-      h = "<h2>2단계. 사용처와 받을 계좌</h2>" + '<div class="chosen">' + esc(whereText(d)) + "</div>" +
-        '<label class="big">사용처<input id="c_title" placeholder="예: 12월 주일학교 간식" value="' + esc(d.title) + '"></label>' +
-        '<label class="big">받을 계좌<input id="c_acct" placeholder="예: 농협 000-0000-0000 홍길동" value="' + esc(d.account) + '"></label>' +
+      h = "<h2>2단계. 사용처와 지급계좌</h2>" + '<div class="chosen">' + esc(whereText(d)) + "</div>" +
+        '<label class="big">사용처 <span class="mut">(적요: 무엇에 썼는지)</span><input id="c_title" placeholder="예: 12월 주일학교 간식" value="' + esc(d.title) + '"></label>' +
+        '<label class="big">지급계좌 <span class="mut">(돈을 받을 계좌)</span><input id="c_acct" placeholder="예: 농협 000-0000-0000 홍길동" value="' + esc(d.account) + '"></label>' +
         '<div class="mut">은행 이름, 계좌번호, 예금주를 차례로 적습니다. 한 번 청구하면 다음부터는 저절로 채워집니다.</div>';
     } else if (n === 3) {
-      h = "<h2>3단계. 영수증 사진 올리기</h2>" +
+      h = "<h2>3단계. 증빙서류 첨부</h2>" + '<div class="mut">영수증 사진이 증빙서류입니다.</div>' +
         '<div class="drop" id="drop">📷 여기를 눌러 영수증 사진을 고르세요<br><span class="mut">휴대폰에서는 바로 찍을 수 있습니다. 여러 장을 한꺼번에 골라도 됩니다.</span></div>' +
         '<input type="file" id="file" accept="image/*" multiple hidden>' +
         '<label class="mut" style="display:block;margin-top:8px"><input type="checkbox" id="oneRcp"> 긴 영수증 <b>한 장</b>을 여러 번 나눠 찍었습니다</label>' +
         '<div id="ocrmsg" class="mut" style="margin-top:8px"></div><div id="lines">' + d.lines.map(lineRow).join("") + "</div>" +
-        '<div class="row"><button class="b line sm" id="addline">＋ 영수증 없는 지출 적기</button><span class="mut">영수증이 없으면 지출결의서를 함께 냅니다</span></div>' +
+        '<div class="row"><button class="b line sm" id="addline">＋ 증빙 없는 지출 적기</button><span class="mut">영수증이 없으면 지출결의서를 따로 냅니다</span></div>' +
         '<datalist id="payList">' + PAYS.map(function (p) { return '<option value="' + p + '">'; }).join("") + "</datalist>" +
         '<div class="row">합계 <span class="tot" id="tot">' + won(sumL(d.lines)) + "</span></div>";
     } else {
-      h = "<h2>4단계. 확인하고 청구하기</h2>" +
-        '<table class="sum"><tr><th>어디에</th><td>' + esc(whereText(d)) + "</td></tr><tr><th>사용처</th><td>" + esc(d.title) + "</td></tr><tr><th>받을 계좌</th><td>" + esc(d.account) + "</td></tr><tr><th>영수증</th><td>" +
-        d.lines.map(function (l) { return esc((l.date || "") + " " + (l.store || "")) + " · " + won(l.amt) + (l.img ? "" : ' <span class="warn">사진 없음</span>'); }).join("<br>") + '</td></tr><tr><th>합계</th><td><span class="tot">' + won(sumL(d.lines)) + "</span></td></tr></table>" +
-        '<label class="big">남길 말 <span class="mut">(안 적어도 됩니다)</span><textarea id="c_memo" rows="2">' + esc(d.memo || "") + "</textarea></label>" +
-        '<div class="mut">누르시면 청구서가 <b>재정부 결재함</b>으로 갑니다.</div>';
+      h = "<h2>4단계. 지출 청구서 확인·상신</h2>" +
+        '<table class="sum"><tr><th>예산과목</th><td>' + esc(whereText(d)) + "</td></tr><tr><th>사용처</th><td>" + esc(d.title) + "</td></tr><tr><th>지급계좌</th><td>" + esc(d.account) + "</td></tr><tr><th>증빙서류</th><td>" +
+        d.lines.map(function (l) { return esc((l.date || "") + " " + (l.store || "")) + " · " + won(l.amt) + (l.img ? "" : ' <span class="warn">사진 없음</span>'); }).join("<br>") + '</td></tr><tr><th>청구금액</th><td><span class="tot">' + won(sumL(d.lines)) + "</span></td></tr></table>" +
+        '<label class="big">비고 <span class="mut">(안 적어도 됩니다)</span><textarea id="c_memo" rows="2">' + esc(d.memo || "") + "</textarea></label>" +
+        '<div class="mut">상신은 결재를 올린다는 뜻입니다. 누르시면 <b>' + (d.own ? "재정부장 전결" : "재정부 검토 -⁠> 담임목사 결재") + "</b> 순서로 갑니다.</div>";
     }
-    main().innerHTML = '<div class="wiz">' + STEPS.map(function (s, i) { return '<span class="' + (i + 1 === n ? "now" : i + 1 < n ? "done" : "") + '"><i>' + (i + 1 < n ? "✓" : i + 1) + "</i>" + s + "</span>"; }).join("") + "</div>" +
+    main().innerHTML = (d.own ? '<div class="turn"><b>담임목사 본인 청구</b> · 본인은 결재하지 않고 재정부장이 전결합니다.</div>' : "") + '<div class="wiz">' + STEPS.map(function (s, i) { return '<span class="' + (i + 1 === n ? "now" : i + 1 < n ? "done" : "") + '"><i>' + (i + 1 < n ? "✓" : i + 1) + "</i>" + s + "</span>"; }).join("") + "</div>" +
       '<div class="clm-card">' + h + '<div class="nav">' + (n > 1 ? '<button class="b line" id="prev">이전</button>' : "<span></span>") + '<span class="mut" id="whyNot"></span>' +
-      (n < 4 ? '<button class="b" id="next">다음</button>' : '<button class="b gold" id="submit">청구하기</button>') + "</div></div>";
+      (n < 4 ? '<button class="b" id="next">다음</button>' : '<button class="b gold" id="submit">청구서 상신</button>') + "</div></div>";
     main().onclick = function (e) {
       var b = e.target.closest("[data-pick]"); if (!b) return;
       var k = b.dataset.pick, v = b.dataset.v;
       if (k === "comm") { d.comm = v; d.dept = d.item = ""; var c = orgOf(ORG, v); if (c.depts.length === 1) d.dept = c.depts[0].name; }
       if (k === "dept") { d.dept = v; var x = orgOf(orgOf(ORG, d.comm).depts, v); d.item = x.items.length === 1 ? x.items[0] : ""; }
       if (k === "item") d.item = v;
+      if (k === "own") { var o = OWN_ITEMS.filter(function (y) { return y[2] === v; })[0]; d.comm = o[0]; d.dept = o[1]; d.item = o[2]; }
       var m = BUD.filter(function (y) { return y.item === d.item; })[0]; d.code = m ? m.code : "";
       vClaim();
     };
@@ -227,15 +247,16 @@
       '<button class="b red sm" data-del="' + i + '" style="align-self:center">빼기</button>' +
       '<div style="flex-basis:100%">' + (l.unsure ? '<span class="warn">금액을 확인해 주세요 </span>' : "") + (l.dup ? '<span class="warn">⚠ ' + esc(l.dup) + " </span>" : "") + (l.raw ? '<span class="mut">읽은 내용: ' + esc(l.raw) + "</span>" : "") + "</div></div>";
   }
-  function top0() { try { root.scrollIntoView({ block: "start" }); } catch (e) {} }
+  function top0() { try { ((DONE && $(".prc")) || $(".clm-tabs") || root).scrollIntoView({ block: "start" }); } catch (e) {} }
   function sumL(lines) { return lines.reduce(function (a, l) { return a + (+l.amt || +l.amount || 0); }, 0); }
   function toggleSubmit() { var why = missing(DRAFT.step), b = $("#next") || $("#submit"); if (b) b.disabled = !!why; if ($("#whyNot")) $("#whyNot").textContent = why; }
   function vDone() {
-    var F = [["청구서를 냈습니다", "방금 하신 일입니다"], ["재정부 확인", "재정부가 영수증과 금액을 보고 확인 서명을 합니다"], ["담임목사 결재", "담임목사님이 최종 서명을 합니다"], ["입금", "재정부가 주일 오후 또는 월요일에 계좌로 보냅니다"], ["장부 기록", "「지급 완료」를 누르면 지출 장부에 저절로 적힙니다"]];
-    main().innerHTML = '<div class="clm-card"><h2>✅ 청구서가 재정부 결재함으로 갔습니다</h2><div class="chosen">' + esc(DONE.no) + " · " + esc(DONE.title) + " · <b>" + won(DONE.total) + '</b></div><ol class="flow">' +
+    var F = [["상신", "청구서를 올리셨습니다"], ["재정부 검토", "재정부가 증빙서류와 금액을 대조하고 서명합니다"], ["담임목사 결재", "담임목사님이 최종 결재합니다"], ["지급", "재정부가 지급계좌로 보냅니다"], ["장부 기장", "지급이 끝나면 지출 장부에 저절로 적힙니다"]];
+    if (DONE.own) F.splice(1, 2, ["재정부장 전결", "재정부장이 증빙서류를 대조하고 전결합니다. 담임목사 결재는 없습니다"]);
+    main().innerHTML = '<div class="clm-card"><h2>✅ 청구서를 상신했습니다</h2><div class="chosen">' + esc(DONE.no) + " · " + esc(DONE.title) + " · 청구금액 <b>" + won(DONE.total) + '</b></div><ol class="flow">' +
       F.map(function (f, i) { return '<li class="' + (i === 0 ? "done" : i === 1 ? "now" : "") + '"><b>' + f[0] + (i === 1 ? " (지금 여기)" : "") + "</b><span>" + f[1] + "</span></li>"; }).join("") + "</ol>" +
-      '<div class="mut">잘못된 곳이 있으면 재정부가 까닭을 적어 되돌려 보냅니다(반려). 「내 청구」에서 언제든 어디까지 갔는지 볼 수 있습니다.</div>' +
-      '<div class="nav"><button class="b line" data-go="claim">새로 청구하기</button><button class="b line" data-go="mine">내 청구 보기</button>' + (P.finStaff ? '<button class="b" data-go="approve">결재함으로 가기</button>' : "") + "</div></div>";
+      '<div class="mut">잘못된 곳이 있으면 재정부가 까닭을 적어 되돌려 보냅니다(반려). 「청구 내역」에서 언제든 어디까지 갔는지 볼 수 있습니다.</div>' +
+      '<div class="nav"><button class="b line" data-go="' + (DONE.own ? "own" : "claim") + '">새로 청구하기</button><button class="b line" data-go="mine">청구 내역 보기</button>' + (P.finStaff ? '<button class="b" data-go="approve">결재함으로 가기</button>' : "") + "</div></div>";
     main().onclick = function (e) { var b = e.target.closest("[data-go]"); if (!b) return; DONE = null; TAB = b.dataset.go; render(); top0(); };
   }
 
@@ -313,7 +334,7 @@
       return p.then(function () { msg.innerHTML = "📐 " + (k + 1) + "/" + files.length + "번째 사진 크기 맞추는 중…"; return optimizeForAI(f).then(function (o) { opt.push(o); }, function () { opt.push(null); }); });
     }, Promise.resolve());
     seq.then(function () {
-      var sizeNote = opt.map(function (o, i) { return o ? files[i].name + ": " + kb(o.origBytes) + " -> " + kb(o.bytes) + (o.parts.length > 1 ? " (긴 영수증 " + o.parts.length + "조각)" : "") : files[i].name + ": 열 수 없는 사진"; }).join(" · ");
+      var sizeNote = opt.map(function (o, i) { return o ? files[i].name + ": " + kb(o.origBytes) + " -⁠> " + kb(o.bytes) + (o.parts.length > 1 ? " (긴 영수증 " + o.parts.length + "조각)" : "") : files[i].name + ": 열 수 없는 사진"; }).join(" · ");
       var groups = [];
       if (oneReceipt && files.length > 1) {
         var idx = opt.map(function (o, k) { return o ? k : -1; }).filter(function (k) { return k >= 0; }), parts = [];
@@ -374,11 +395,11 @@
     d.lines.reduce(function (p, l) { return p.then(function () { var key = l.fileHash || l.hash; if (!l.img || paths[key] !== undefined) return; return uploadImg(l).then(function (pth) { paths[key] = pth; }); }); }, Promise.resolve())
       .then(function () {
         btn.textContent = "청구서 내는 중…";
-        return rpc("fin_claim_submit", { p: { budget_code: d.code || null, committee: d.comm, dept: d.dept, item: d.item, title: d.title.trim(), bank_account: d.account.trim(), memo: (d.memo || "").trim(),
+        return rpc("fin_claim_submit", { p: { own: !!d.own, budget_code: d.code || null, committee: d.comm, dept: d.dept, item: d.item, title: d.title.trim(), bank_account: d.account.trim(), memo: (d.memo || "").trim(),
           lines: d.lines.map(function (l) { return { date: l.date, store: l.store, amt: +l.amt || 0, img_path: l.img ? paths[l.fileHash || l.hash] : null, img_hash: l.img ? l.hash : null, note: l.raw || "", cat: l.cat || "기타", pay: l.pay || "", memo: l.memo || "" }; }) } });
       })
-      .then(function (r) { DONE = { no: r.claim_no || "", title: d.title.trim(), total: r.total }; DRAFT = null; return reload("claim"); })
-      .catch(function (e) { alert("청구서를 내지 못했습니다: " + e.message); btn.disabled = false; btn.textContent = "청구하기"; });
+      .then(function (r) { DONE = { own: !!d.own, no: r.claim_no || "", title: d.title.trim(), total: r.total }; DRAFT = null; return reload(d.own ? "own" : "claim").then(top0); })
+      .catch(function (e) { alert("청구서를 내지 못했습니다: " + e.message); btn.disabled = false; btn.textContent = "청구서 상신"; });
   }
 
   // ───────── 2. 내 청구 / 청구서 카드 ─────────
@@ -386,14 +407,14 @@
     var steps = ["제출", "재정부 확인", "최종 결재", "지급 완료"], reached = c.status === 9 ? 0 : c.status;
     var b = budOf(c.budget_code);
     return '<div class="clm-card" id="c' + c.id + '">' +
-      '<div class="row" style="justify-content:space-between;align-items:flex-start"><div><b>' + esc(c.claim_no) + "</b> · " + esc(c.claimant_name) + " · " + esc(c.dept === c.item ? c.item : c.dept + " -> " + c.item) +
+      '<div class="row" style="justify-content:space-between;align-items:flex-start"><div><b>' + esc(c.claim_no) + "</b> · " + esc(c.claimant_name) + " · " + esc(c.dept === c.item ? c.item : c.dept + " -⁠> " + c.item) +
       '<br><span style="font-size:1.1rem">' + esc(c.title) + "</span></div>" +
-      '<div style="text-align:right"><span class="tot">' + won(c.total) + '</span><br><span class="st s' + c.status + '">' + STATUS[c.status] + "</span></div></div>" +
-      '<div class="steps">' + steps.map(function (s, i) { return '<span class="' + (i < reached ? "done" : "") + '">' + (i < reached ? "✓ " : "") + s + "</span>"; }).join("") + "</div>" +
+      '<div style="text-align:right"><span class="tot">' + won(c.total) + '</span><br><span class="st s' + c.status + '">' + stText(c) + "</span></div></div>" +
+      apprLine(c) +
       '<table style="margin-top:8px"><tr><th>사진</th><th>날짜</th><th>상호·내용</th><th class="num">금액</th></tr>' +
       c.lines.map(function (l) { return "<tr><td>" + (l.img_path ? '<img class="thumb" data-path="' + esc(l.img_path) + '" alt="영수증">' : "-") + "</td><td>" + esc(l.rdate || "") + "</td><td>" + esc(l.store) + (l.note ? '<div class="mut" style="font-size:.8rem">' + esc(l.note) + "</div>" : "") + '</td><td class="num">' + won(l.amount) + "</td></tr>"; }).join("") + "</table>" +
-      '<div class="mut" style="margin-top:6px">받을 계좌: ' + esc(c.bank_account) + (b ? " · 이 항목 남은 예산: " + won(b.amt - (SPENT[b.item] || 0) - pendingFor(b.code)) : "") + "</div>" +
-      '<div class="mut">' + c.log.map(function (g) { return fmtT(g.at) + " " + esc(g.who_name) + " — " + esc(g.act) + (g.sig ? ' <img class="sig" src="' + g.sig + '" alt="서명">' : "") + (g.memo ? " (“" + esc(g.memo) + "”)" : ""); }).join("<br>") + "</div>" +
+      '<div class="mut" style="margin-top:6px">지급계좌: ' + esc(c.bank_account) + (b ? " · 이 항목 남은 예산: " + won(b.amt - (SPENT[b.item] || 0) - pendingFor(b.code)) : "") + "</div>" +
+      '<div class="mut">' + c.log.map(function (g) { return fmtT(g.at) + " " + esc(g.who_name) + " — " + esc(actName(g.act, isOwn(c))) + (g.sig ? ' <img class="sig" src="' + g.sig + '" alt="서명">' : "") + (g.memo ? " (“" + esc(g.memo) + "”)" : ""); }).join("<br>") + "</div>" +
       '<div class="row"><button class="b line sm" data-print="' + c.id + '">📄 지출 청구서 보기·인쇄</button></div>' +
       (actions || "") + "</div>";
   }
@@ -407,7 +428,7 @@
   function claimDocHTML(c, urls) {
     var n = function (v) { return (Math.round(+v) || 0).toLocaleString("ko-KR"); };
     var cd = new Date(c.created_at || Date.now());
-    var own = OWNERS.indexOf(c.claimant) >= 0;
+    var own = isOwn(c);
     var sigOf = function (act) { var g = (c.log || []).filter(function (x) { return x.act === act && x.sig; }).pop(); return g ? '<img src="' + g.sig + '" style="max-width:90%;max-height:60px">' : ""; };
     var byCat = {};
     c.lines.forEach(function (l) { var k = CATS.indexOf(l.cat) >= 0 ? l.cat : "기타"; (byCat[k] = byCat[k] || []).push(l); });
@@ -450,7 +471,7 @@
       '<div class="bar"><button onclick="print()" style="font-size:14px;padding:8px 18px">🖨 인쇄 · PDF로 저장</button></div>' +
       "<h1>지출 청구서 (" + cd.getFullYear() + "년 " + (cd.getMonth() + 1) + "월)</h1>" +
       '<div class="subt">노진교회 재정부 귀중 &nbsp;·&nbsp; 작성일 ' + cd.getFullYear() + "년 " + (cd.getMonth() + 1) + "월 " + cd.getDate() + "일 &nbsp;·&nbsp; [재정부 제출용] &nbsp;·&nbsp; " + esc(c.claim_no) + "</div>" +
-      '<div style="font-size:9pt;color:#444;margin-bottom:4px">' + esc(c.title) + (c.budget_code && c.item ? " · 예산 항목 " + esc(c.dept === c.item ? c.item : (c.dept || "") + " -> " + c.item) : "") + "</div>" +
+      '<div style="font-size:9pt;color:#444;margin-bottom:4px">' + esc(c.title) + (c.budget_code && c.item ? " · 예산 항목 " + esc(c.dept === c.item ? c.item : (c.dept || "") + " -⁠> " + c.item) : "") + "</div>" +
       "<h2>1. 받으실 분별 합계</h2>" +
       '<div class="top"><table class="who"><tr><th style="width:40mm">받으실 분</th><th style="width:35mm">금액(원)</th></tr>' +
       "<tr><td>" + esc(c.claimant_name || "") + '</td><td class="r">' + n(c.total) + '</td></tr><tr class="tot"><td>합계</td><td class="r">' + n(c.total) + "</td></tr></table>" +
@@ -487,7 +508,7 @@
     var mine = CLAIMS.filter(function (c) { return c.claimant === ME.uid; });
     var tot = mine.filter(function (c) { return c.status !== 9; }).reduce(function (a, c) { return a + (+c.total || 0); }, 0);
     var paid = mine.filter(function (c) { return c.status === 4; }).reduce(function (a, c) { return a + (+c.total || 0); }, 0);
-    main().innerHTML = '<div class="kpi"><div>내가 청구한 금액<b>' + won(tot) + "</b></div><div>지급 받은 금액<b>" + won(paid) + "</b></div><div>아직 받지 못한 금액<b>" + won(tot - paid) + "</b></div></div>" +
+    main().innerHTML = '<div class="kpi"><div>청구금액<b>' + won(tot) + "</b></div><div>지급액<b>" + won(paid) + "</b></div><div>미지급액<b>" + won(tot - paid) + "</b></div></div>" +
       (mine.map(function (c) { return claimCard(c); }).join("") || '<div class="clm-card mut">아직 낸 청구서가 없습니다.</div>');
     fillThumbs();
   }
@@ -496,13 +517,13 @@
   function vApprove() {
     var todo = CLAIMS.filter(myTurn), others = CLAIMS.filter(function (c) { return !myTurn(c); });
     var act = function (c) {
-      if (P.finStaff && c.status === 1) return '<div class="turn">지금은 <b>재정부</b> 차례입니다. 영수증과 금액이 맞는지 봅니다.</div><div class="row"><button class="b" data-act="confirm" data-id="' + c.id + '">✍️ 재정부 확인 서명</button><button class="b red" data-act="reject" data-id="' + c.id + '">반려</button></div>';
-      if (P.isOwner && c.status === 2) return '<div class="turn">지금은 <b>담임목사</b> 차례입니다.</div><div class="row"><button class="b gold" data-act="approve" data-id="' + c.id + '">✍️ 최종 결재 (담임목사)</button><button class="b red" data-act="reject" data-id="' + c.id + '">반려</button></div>';
-      if (P.finStaff && c.status === 3) return '<div class="turn">지금은 <b>재정부</b> 차례입니다. 은행에서 먼저 이체한 뒤, 이체한 날을 넣고 누릅니다.</div><div class="row"><label>이체한 날 <input type="date" id="pd_' + c.id + '" value="' + today() + '"></label><button class="b" data-act="pay" data-id="' + c.id + '">💸 지급 완료로 표시 (지출 장부에 저절로 기록)</button><button class="b red" data-act="reject" data-id="' + c.id + '">반려</button></div>';
+      if (P.finStaff && c.status === 1) return '<div class="turn">지금은 <b>' + (isOwn(c) ? "재정부장 전결" : "재정부 검토") + '</b> 차례입니다. 증빙서류와 금액을 대조합니다.</div><div class="row"><button class="b" data-act="confirm" data-id="' + c.id + '">✍️ ' + (isOwn(c) ? "재정부장 전결" : "재정부 검토 서명") + '</button><button class="b red" data-act="reject" data-id="' + c.id + '">반려</button></div>';
+      if (P.isOwner && c.status === 2) return '<div class="turn">지금은 <b>담임목사 결재</b> 차례입니다.</div><div class="row"><button class="b gold" data-act="approve" data-id="' + c.id + '">✍️ 담임목사 결재</button><button class="b red" data-act="reject" data-id="' + c.id + '">반려</button></div>';
+      if (P.finStaff && c.status === 3) return '<div class="turn">지금은 <b>지급</b> 차례입니다. 은행에서 먼저 이체한 뒤, 이체한 날을 넣고 누릅니다.</div><div class="row"><label>이체한 날 <input type="date" id="pd_' + c.id + '" value="' + today() + '"></label><button class="b" data-act="pay" data-id="' + c.id + '">💸 지급 완료로 표시 (지출 장부에 저절로 기록)</button><button class="b red" data-act="reject" data-id="' + c.id + '">반려</button></div>';
       return "";
     };
     var waitSum = todo.reduce(function (a, c) { return a + (+c.total || 0); }, 0);
-    main().innerHTML = '<div class="clm-card"><h2>내 차례 ' + todo.length + "건 · " + won(waitSum) + '</h2><div class="mut">재정부가 확인 서명 -> 담임목사 최종 결재 -> 재정부가 은행에서 이체한 뒤 「지급 완료」를 누르면 지출 장부(재정관리)에 저절로 들어갑니다. 연습판에서는 혼자서 모든 차례를 해 볼 수 있습니다.</div></div>' +
+    main().innerHTML = '<div class="clm-card"><h2>내 차례 ' + todo.length + "건 · " + won(waitSum) + '</h2><div class="mut">재정부 검토 -⁠> 담임목사 결재 -⁠> 지급 순서입니다. 담임목사 본인 청구는 재정부장이 전결합니다. 이체한 뒤 「지급 완료」를 누르면 지출 장부에 저절로 기장됩니다. 연습판에서는 혼자서 모든 차례를 해 볼 수 있습니다.</div></div>' +
       (todo.map(function (c) { return claimCard(c, act(c)); }).join("") || '<div class="clm-card mut">기다리는 청구서가 없습니다.</div>') +
       (others.length ? '<h2 style="margin:20px 0 10px;font-size:1.1rem">다른 청구서</h2>' + others.map(function (c) { return claimCard(c); }).join("") : "");
     fillThumbs();
@@ -563,7 +584,7 @@
     var ready = !diff && grand > 0 && OD.c1.trim() && OD.s1 && OD.c2.trim() && OD.s2 && OD.c1.trim() !== OD.c2.trim();
     main().innerHTML =
       '<div class="clm-card"><h2>헌금 계수 — <input type="date" id="o_date" value="' + OD.date + '"> <select id="o_svc">' + SVC.map(function (s) { return "<option" + (s === OD.service ? " selected" : "") + ">" + esc(s) + "</option>"; }).join("") + "</select></h2>" +
-      '<div class="mut">두 분이 함께 셉니다. ① 봉투에 적힌 이름·종류·금액을 넣고 ② 실제 돈을 권종별로 세어 넣으면 두 합이 맞는지 저절로 대조합니다. 맞으면 두 분이 서명하고 마감 -> 헌금 장부(재정관리)에 들어갑니다.</div></div>' +
+      '<div class="mut">두 분이 함께 셉니다. ① 봉투에 적힌 이름·종류·금액을 넣고 ② 실제 돈을 권종별로 세어 넣으면 두 합이 맞는지 저절로 대조합니다. 맞으면 두 분이 서명하고 마감 -⁠> 헌금 장부(재정관리)에 들어갑니다.</div></div>' +
       '<datalist id="o_names">' + MEMBERS.map(function (m) { return '<option value="' + esc(m.name) + '">'; }).join("") + "</datalist>" +
       '<div class="grid2"><div class="clm-card"><h2>① 봉투 명세</h2><div style="overflow-x:auto"><table><tr><th>이름</th><th>종류</th><th>받은 곳</th><th class="num">금액</th><th></th></tr>' +
       OD.env.map(function (e, i) {
@@ -644,13 +665,13 @@
       '<div class="clm-card"><h2>항목별 예산 집행 (' + esc(FY.from) + " ~ " + esc(FY.to) + ")</h2>" +
       (BUD.length ? '<div class="mut">지출 = 재정관리의 지출 장부(청구서 지급 완료 포함) · 진행 중 = 아직 지급 전인 청구서. 막대 색: 초록 보통 · 금색 80% 넘음 · 빨강 예산 넘음.</div>' +
         '<div style="overflow-x:auto"><table><tr><th>항 · 목</th><th class="num">예산</th><th class="num">지출</th><th class="num">진행 중</th><th class="num">남은 금액</th><th>집행률</th></tr>' + rows + "</table></div>"
-        : '<p class="mut">아직 지출 예산 항목이 없습니다. <a href="finance.html">재정관리</a> -> 예산·계정에서 지출 항(부서)·목(항목)과 금액을 넣으면 여기에 집행률이 나옵니다.</p>') +
+        : '<p class="mut">아직 지출 예산 항목이 없습니다. <a href="finance.html">재정관리</a> -⁠> 예산·계정에서 지출 항(부서)·목(항목)과 금액을 넣으면 여기에 집행률이 나옵니다.</p>') +
       (other ? '<div class="mut" style="margin-top:8px">예산 항목 정하기 전(기타 지출) 청구: ' + won(other) + "</div>" : "") + "</div>";
   }
 
   function zoom(src) { if (!src) return; var m = document.createElement("div"); m.className = "clm-modal"; m.innerHTML = '<div class="box"><img src="' + src + '" style="max-width:88vw;max-height:80vh;display:block"><div style="margin-top:8px;text-align:right"><button class="b" style="background:#1A3A2F;color:#fff;border:0;border-radius:8px;padding:8px 16px">닫기</button></div></div>'; m.onclick = function () { m.remove(); }; document.body.appendChild(m); }
 
-  var MODE = "위원장";
+  var MODE = "위원장", PC = null, realRpc = null, PLIST = null;   // PC = 연습 횟수
   function startPractice() {
 
   // ===== 연습판: 서버에 보내지 않음 =====
@@ -665,15 +686,19 @@
     if (fn === "fin_my_name") return Promise.resolve(GQ ? (GQ === "fin" ? "재정부" : "홍길동") : "연습");
     if (fn === "fin_claim_submit") {
       var p = a.p, id = ++PR.id, tot = p.lines.reduce(function (s, l) { return s + l.amt; }, 0), no = (GQ ? "C-2026-" : "연습-") + String(id).padStart(4, "0");
-      PR.claims.unshift({ id: id, claim_no: no, claimant: "me", claimant_name: GQ ? "홍길동" : "연습", budget_code: null, dept: p.committee + (p.dept ? " -> " + p.dept : ""), item: p.item, title: p.title, bank_account: p.bank_account, memo: p.memo, total: tot, status: 1, created_at: prNow(),
+      PR.claims.unshift({ id: id, own: !!p.own, claim_no: no, claimant: "me", claimant_name: GQ ? "홍길동" : p.own ? "담임목사" : "연습", budget_code: null, dept: p.committee + (p.dept ? " -⁠> " + p.dept : ""), item: p.item, title: p.title, bank_account: p.bank_account, memo: p.memo, total: tot, status: 1, created_at: prNow(),
         fin_claim_lines: p.lines.map(function (l, i) { return { id: i + 1, rdate: l.date, store: l.store, amount: l.amt, img_path: l.img_path, note: l.note, cat: l.cat, pay: l.pay, memo: l.memo }; }),
-        fin_claim_log: [{ id: 1, at: prNow(), who_name: GQ ? "홍길동" : "연습", act: "제출" }] });
-      return Promise.resolve({ ok: true, id: id, claim_no: no, total: tot });
+        fin_claim_log: [{ id: 1, at: prNow(), who_name: GQ ? "홍길동" : p.own ? "담임목사" : "연습", act: "제출" }] });
+      var res = { ok: true, id: id, claim_no: no, total: tot };
+      if (PC && PC.local) PC.done++;
+      else if (PC && realRpc) return realRpc("fin_practice_done").then(function (r) { if (r && typeof r.done === "number") PC = r; }, function () {}).then(function () { return res; });
+      return Promise.resolve(res);
     }
     if (fn === "fin_claim_act") {
       var c = find(a.p_id), N = { confirm: [2, "재정부 확인"], approve: [3, "최종 결재"], pay: [4, "지급 완료"], reject: [9, "반려"] }[a.p_act];
+      if (a.p_act === "confirm" && c.own) N = [3, "재정부 확인"];   // 담임목사 본인 청구 = 재정부장 전결
       c.status = N[0]; if (a.p_act === "pay") c.paid_at = a.p_paid;
-      c.fin_claim_log.push({ id: c.fin_claim_log.length + 1, at: prNow(), who_name: a.who || (GQ ? "재정부" : "연습"), act: N[1], sig: a.p_sig, memo: a.p_memo });
+      c.fin_claim_log.push({ id: c.fin_claim_log.length + 1, at: prNow(), who_name: a.who || (GQ ? "재정부" : { confirm: c.own ? "재정부장" : "재정부", approve: "담임목사", pay: "재정부", reject: "재정부" }[a.p_act]), act: N[1], sig: a.p_sig, memo: a.p_memo });
       return Promise.resolve({ ok: true });
     }
     return Promise.resolve([]);
@@ -690,21 +715,33 @@
     [GQ ? "한마음 마트" : "연습 마트", today(), "귤 1상자        20,000", "과자            15,000", "합계            35,000"].forEach(function (t, i) { g.fillText(t, 36, 150 + i * 52); });
     return c.toDataURL("image/jpeg", .85);
   }
+  function countBar() {   // 「5번 중 2번」 + 다섯 번을 채우면 활성화 단추
+    if (!PC) return "";
+    var n = Math.min(PC.done, PC.goal), dots = ""; for (var i = 0; i < PC.goal; i++) dots += '<i class="' + (i < n ? "on" : "") + '">' + (i < n ? "✓" : i + 1) + "</i>";
+    return '<div class="prc"><div class="dots">' + dots + "</div>" + (!n ? "<b>" + PC.goal + "번 연습해 보세요.</b> 한 번 마칠 때마다 하나씩 채워집니다." : n < PC.goal ? "<b>" + PC.goal + "번 중 " + n + "번 연습하셨습니다.</b> " + (PC.goal - n) + "번 더 하시면 됩니다."
+      : "<b>연습 " + PC.goal + "번을 모두 마치셨습니다.</b><br><button class=\"b gold\" id=\"prOpen\" disabled>실제 청구 활성화하기</button><div class=\"mut\">예산이 통과되고 담임목사님이 열어 주시면 이 단추를 누를 수 있습니다.</div>") + "</div>";
+  }
+  function listBox() {
+    if (!PLIST || !PLIST.length) return "";
+    return '<details class="prl"><summary>📈 연습 현황 보기 (목사님만 보입니다)</summary><table><tr><th>이름</th><th>연습</th><th>마지막</th></tr>' + PLIST.map(function (x) { return "<tr><td>" + esc(x.name) + "</td><td>" + x.done + "번</td><td>" + (x.last_at ? esc(fmtT(x.last_at)) : "아직") + "</td></tr>"; }).join("") + "</table></details>";
+  }
+  var easy = function () { return !PC || PC.done < 2; };   // 처음 두 번만 연습용 단추, 세 번째부터는 직접
   var vDone0 = vDone;
   vDone = function () {
     vDone0(); if (GQ) return;
-    $(".flow").insertAdjacentHTML("beforebegin", '<div class="turn">연습을 잘 마치셨습니다. <b>연습이라서 실제로는 아무 데도 가지 않았습니다.</b> 진짜로 청구하면 아래 순서로 넘어갑니다.</div>');
-    var again = root.querySelector('[data-go="claim"]'); if (again) again.textContent = "다시 연습하기";
+    $(".flow").insertAdjacentHTML("beforebegin", '<div class="turn">연습을 잘 마치셨습니다. <b>연습이라서 실제로는 아무 데도 가지 않았습니다.</b> 진짜로 상신하면 아래 순서로 넘어갑니다.</div>');
+    var again = root.querySelector('[data-go="claim"],[data-go="own"]'); if (again) again.textContent = "다시 연습하기";
   };
   var vClaim0 = vClaim;
   vClaim = function () {
     vClaim0();
     if (DONE || !DRAFT || GQ) return;
-    if (DRAFT.step === 2 && !DRAFT.title && !DRAFT.account) {
+    if (!easy() && (DRAFT.step === 2 || DRAFT.step === 3)) $(".clm-card h2").insertAdjacentHTML("afterend", '<div class="turn">세 번째 연습부터는 ' + (DRAFT.step === 2 ? "사용처와 계좌를 직접 적어 봅니다." : "영수증을 직접 찍거나 골라 올리고, 금액을 적어 봅니다.") + "</div>");
+    if (easy() && DRAFT.step === 2 && !DRAFT.title) {
       $(".nav").insertAdjacentHTML("beforebegin", '<div class="row"><button class="b line sm" id="prFill">연습용 글 채우기</button></div>');
       $("#prFill").onclick = function () { DRAFT.title = "12월 모임 간식"; DRAFT.account = "연습은행 000-0000-0000 홍길동"; vClaim(); };
     }
-    if (DRAFT.step === 3) {
+    if (easy() && DRAFT.step === 3) {
       $("#drop").insertAdjacentHTML("afterend", '<div class="row"><button class="b line sm" id="prRcp">연습용 영수증 넣기</button><span class="mut">사진이 없으면 이것을 눌러 보세요. 직접 고른 사진은 금액을 손으로 적습니다.</span></div>');
       $("#prRcp").onclick = function () { DRAFT.lines.push({ date: today(), store: "연습 마트", amt: 35000, img: sampleReceipt(), hash: "s" + Date.now(), cat: "기타", pay: "현금", raw: "귤 1상자, 과자 (홈페이지에서는 클로드가 이렇게 읽어 채웁니다)" }); vClaim(); };
     }
@@ -720,11 +757,12 @@
     render0();
     if (GQ) { var hd = document.querySelector("header"); if (hd) hd.remove(); root.querySelector(".test").remove(); root.querySelectorAll("#clmMain .mut").forEach(function (x) { x.innerHTML = x.innerHTML.replace("연습판에서는 혼자서 모든 차례를 해 볼 수 있습니다.", ""); }); }
     else root.querySelector(".test").innerHTML = "🖍 <b>연습하는 곳</b>입니다. 아무리 눌러도 <b>실제로 청구되지 않습니다.</b> 새로고침하면 처음부터 다시 합니다." + (window.__practiceNote || "");
+    if (!GQ) root.querySelector(".test").insertAdjacentHTML("afterend", countBar() + listBox());
     root.querySelectorAll('.clm-tabs [data-t="offer"],.clm-tabs [data-t="budget"],.clm-tabs a').forEach(function (x) { x.remove(); });
   };
 
   }
-  // 권한 확인(진짜 서버) -> 연습 시작. 시작한 뒤에는 서버를 부르지 않는다.
+  // 권한 확인(진짜 서버) -⁠> 연습 시작. 시작한 뒤 서버에 가는 것은 연습 횟수(fin_practice_done)뿐이다.
   function gate() {
     if (!tok()) { root.innerHTML = '<div class="clm-card">로그인한 뒤에 쓸 수 있습니다.</div>'; return; }
     rpc("my_perms").then(function (p) {
@@ -734,7 +772,10 @@
       if (full) window.__practiceNote = chair ? ' <a href="claims-practice.html">전체 순서로 보기</a>' : ' <a href="claims-practice.html?view=chair">위원장에게 보이는 모습으로 보기</a>';
       var gd = document.getElementById("prGuide");
       if (gd) { gd.hidden = false; document.getElementById("prGuideClose").onclick = function () { gd.open = false; top0(); }; }
-      startPractice(); boot();
+      var tok1 = tok;   // 연습이 시작되면 tok·call 이 가짜로 바뀌므로, 횟수를 보내는 길만 따로 잡아 둔다
+      realRpc = function (fn) { return fetch(SB() + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: AK(), Authorization: "Bearer " + tok1(), "Content-Type": "application/json" }, body: "{}" }).then(function (r) { if (!r.ok) throw new Error("횟수 " + r.status); return r.json(); }); };
+      (chair ? Promise.resolve({ done: 0, goal: 5, open: false, local: true }) : full ? rpc("fin_practice_list").then(function (l) { PLIST = Array.isArray(l) ? l : null; return null; }) : rpc("fin_practice_me"))
+        .catch(function () { return null; }).then(function (r) { PC = r && typeof r.done === "number" ? r : null; startPractice(); boot(); });
     }).catch(function (e) { root.innerHTML = '<div class="clm-card warn">불러오지 못했습니다: ' + esc(e.message) + "</div>"; });
   }
   if (tok()) gate();
