@@ -61,6 +61,38 @@ window.ChurchNotices = (function () {
     catch (e) { notices = []; loaded = true; }  // 테이블 미생성 등 → 빈 목록
   }
 
+  /* ── 갈래와 공지 기간(2026-12-29 목사님) ──
+     기간이 지난 공지는 성도 화면에서 저절로 내려가고, 관리자에게만 '지난 공지'로 남는다. */
+  const CATS = ["예배·집회", "회의", "교육", "안내", "축하"];
+  const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);   // 한국 날짜
+  const isOver = (n) => !!n.ends_on && n.ends_on < today();
+  const isSoon = (n) => !!n.starts_on && n.starts_on > today();
+  const md = (d) => { const p = String(d).split("-"); return `${+p[1]}월 ${+p[2]}일`; };
+  const period = (n) => n.starts_on || n.ends_on ? `공지 ${n.starts_on ? md(n.starts_on) : ""} ~ ${n.ends_on ? md(n.ends_on) : ""}`.trim() : fmtDate(n.created_at);
+  let pickedCat = "";
+  function boardHtml(admin) {
+    const rows = notices.filter((n) => admin || (!isOver(n) && !isSoon(n)));
+    // 고정 → 지금 공지(먼저 끝나는 것부터) → 시작 전 → 지난 공지
+    const rank = (n) => (isOver(n) ? 3 : isSoon(n) ? 2 : n.pinned ? 0 : 1);
+    rows.sort((a, b) => rank(a) - rank(b) || String(a.ends_on || "9999").localeCompare(String(b.ends_on || "9999")) || a.id - b.id);
+    const has = CATS.filter((c) => rows.some((n) => n.category === c));
+    if (pickedCat && has.indexOf(pickedCat) === -1) pickedCat = "";
+    let h = admin ? `<div class="nt-adminbar"><button type="button" class="btn btn-solid nt-write">＋ 공지 작성</button></div>` : "";
+    if (!rows.length) return h + `<p class="nt-empty">${loaded ? "등록된 공지사항이 없습니다." : "불러오는 중…"}</p>`;
+    if (has.length > 1) h += `<div class="nb-cats">${[""].concat(has).map((c) => `<button type="button" class="nb-cat" data-cat="${esc(c)}" aria-pressed="${c === pickedCat}">${esc(c || "전체")}</button>`).join("")}</div>`;
+    return h + `<div class="nb-list">` + rows.filter((n) => !pickedCat || n.category === pickedCat).map((n) => {
+      const lines = String(n.body || "").split("\n"), sub = lines[0].trim(), rest = lines.slice(1).join("\n").trim();
+      const flag = isOver(n) ? `<em class="nb-flag">지난 공지</em>` : isSoon(n) ? `<em class="nb-flag">시작 전</em>` : n.pinned ? `<em class="nb-flag">고정</em>` : "";
+      const head = `<span class="nb-tag" data-c="${esc(n.category || "안내")}">${esc(n.category || "안내")}</span>
+          <span class="nb-main"><b>${esc(n.title)}${flag}</b>${sub ? `<span class="nb-sub">${esc(sub)}</span>` : ""}</span>
+          <span class="nb-when">${esc(period(n))}</span>`;
+      return `<div class="nt-item nb-item${isOver(n) ? " is-over" : ""}">
+        ${rest ? `<button type="button" class="nt-toggle nb-row" aria-expanded="false">${head}<span class="nb-caret" aria-hidden="true"></span></button><div class="nt-body" hidden>${nl2br(rest)}</div>` : `<div class="nb-row">${head}</div>`}
+        ${admin ? `<div class="nt-adminrow"><button type="button" class="nt-edit" data-id="${n.id}">수정</button><button type="button" class="nt-del" data-id="${n.id}">삭제</button></div>` : ""}
+      </div>`;
+    }).join("") + `</div>`;
+  }
+
   function renderInto(m, admin) {
     const el = m.el; if (!el) return;
     const list = m.compact ? notices.slice(0, m.limit || 3) : notices;
@@ -71,7 +103,9 @@ window.ChurchNotices = (function () {
     }
     let html = "";
     if (admin) html += `<div class="nt-adminbar"><button type="button" class="btn btn-solid nt-write">＋ 공지 작성</button></div>`;
-    if (!list.length) {
+    if (m.board) {
+      html = boardHtml(admin);
+    } else if (!list.length) {
       html += `<p class="nt-empty">${loaded ? "등록된 공지사항이 없습니다." : "불러오는 중…"}</p>`;
     } else {
       html += `<div class="nt-list">` + list.map((n) => noticeHtml(n, m.compact, admin)).join("") + `</div>`;
@@ -79,6 +113,10 @@ window.ChurchNotices = (function () {
     }
     el.innerHTML = html;
 
+    el.querySelectorAll(".nb-cat").forEach((b) => b.addEventListener("click", () => {
+      pickedCat = b.dataset.cat; renderInto(m, admin);
+      const again = Array.prototype.find.call(el.querySelectorAll(".nb-cat"), (x) => x.dataset.cat === pickedCat); if (again) again.focus({ preventScroll: true });
+    }));
     const wbtn = el.querySelector(".nt-write");
     if (wbtn) wbtn.addEventListener("click", openCompose);
     el.querySelectorAll(".nt-del").forEach((b) => b.addEventListener("click", async (e) => {
@@ -97,7 +135,7 @@ window.ChurchNotices = (function () {
     el.querySelectorAll(".nt-toggle").forEach((t) => t.addEventListener("click", () => {
       const card = t.closest(".nt-item"); if (!card) return;
       const body = card.querySelector(".nt-body");
-      if (body) { body.hidden = !body.hidden; card.classList.toggle("open", !body.hidden); }
+      if (body) { body.hidden = !body.hidden; card.classList.toggle("open", !body.hidden); t.setAttribute("aria-expanded", String(!body.hidden)); }
     }));
   }
 
@@ -144,7 +182,9 @@ window.ChurchNotices = (function () {
         <h3 class="m-title">공지 작성</h3>
         <form id="ntForm" class="nt-form">
           <label class="nt-f"><span>제목</span><input type="text" id="ntTitle" maxlength="200" required placeholder="공지 제목" /></label>
-          <label class="nt-f"><span>내용</span><textarea id="ntBody" rows="6" placeholder="공지 내용을 입력하세요"></textarea></label>
+          <label class="nt-f"><span>갈래</span><select id="ntCat">${CATS.map((c) => `<option>${c}</option>`).join("")}</select></label>
+          <div class="nt-period"><label class="nt-f"><span>공지 시작</span><input type="date" id="ntStart" /></label><label class="nt-f"><span>공지 끝 (지나면 저절로 내려감)</span><input type="date" id="ntEnd" /></label></div>
+          <label class="nt-f"><span>내용 (첫 줄은 제목 아래에 늘 보임)</span><textarea id="ntBody" rows="6" placeholder="공지 내용을 입력하세요"></textarea></label>
           <label class="nt-check"><input type="checkbox" id="ntPin" /> <span>맨 위 고정</span></label>
           <button type="submit" class="btn btn-solid nt-submit">등록</button>
           <div class="nt-status" id="ntStatus" hidden></div>
@@ -160,13 +200,15 @@ window.ChurchNotices = (function () {
       const body = composeM.querySelector("#ntBody").value;
       const pinned = composeM.querySelector("#ntPin").checked;
       if (!title) return;
+      const category = composeM.querySelector("#ntCat").value, starts_on = composeM.querySelector("#ntStart").value || null, ends_on = composeM.querySelector("#ntEnd").value || null;
+      if (starts_on && ends_on && starts_on > ends_on) { alert("공지 끝 날짜가 시작 날짜보다 빠릅니다."); return; }
       const st = composeM.querySelector("#ntStatus"); const btn = composeM.querySelector(".nt-submit");
       btn.disabled = true; st.hidden = false; st.textContent = editingId ? "수정 중…" : "등록 중…";
       try {
         if (editingId) {
-          await api("PATCH", `notices?id=eq.${editingId}`, { title, body, pinned }, { Prefer: "return=minimal" });
+          await api("PATCH", `notices?id=eq.${editingId}`, { title, body, pinned, category, starts_on, ends_on }, { Prefer: "return=minimal" });
         } else {
-          await api("POST", "notices", { title, body, pinned, user_id: me.id, author_name: displayName(me) }, { Prefer: "return=minimal" });
+          await api("POST", "notices", { title, body, pinned, category, starts_on, ends_on, user_id: me.id, author_name: displayName(me) }, { Prefer: "return=minimal" });
         }
         closeCompose();
         await refresh();
@@ -178,6 +220,9 @@ window.ChurchNotices = (function () {
     composeM.querySelector("#ntTitle").value = n ? (n.title || "") : "";
     composeM.querySelector("#ntBody").value = n ? (n.body || "") : "";
     composeM.querySelector("#ntPin").checked = n ? !!n.pinned : false;
+    composeM.querySelector("#ntCat").value = (n && CATS.indexOf(n.category) !== -1) ? n.category : "안내";
+    composeM.querySelector("#ntStart").value = n ? (n.starts_on || "") : today();
+    composeM.querySelector("#ntEnd").value = n ? (n.ends_on || "") : "";
     composeM.querySelector(".m-title").textContent = n ? "공지 수정" : "공지 작성";
     composeM.querySelector(".nt-submit").textContent = n ? "수정 저장" : "등록";
     composeM.querySelector(".nt-submit").disabled = false;
@@ -203,7 +248,7 @@ window.ChurchNotices = (function () {
     const el = document.getElementById(containerId);
     if (!el) return;
     opts = opts || {};
-    mounts.push({ el, compact: !!opts.compact, limit: opts.limit });
+    mounts.push({ el, compact: !!opts.compact, limit: opts.limit, board: !!opts.board });
     if (!loaded) refresh(); else isAdmin().then((admin) => renderInto(mounts[mounts.length - 1], admin));
   }
 
@@ -211,7 +256,7 @@ window.ChurchNotices = (function () {
 
   // 페이지에 표준 컨테이너가 있으면 자동 마운트
   if (document.getElementById("homeNoticeBox")) mount("homeNoticeBox", { compact: true, limit: 3 });
-  if (document.getElementById("communityNoticeBox")) mount("communityNoticeBox", { compact: false });
+  if (document.getElementById("communityNoticeBox")) mount("communityNoticeBox", { board: true });   // 행정 표지: 갈래·공지 기간(2026-12-29 목사님)
 
   return { mount, refresh };
 })();

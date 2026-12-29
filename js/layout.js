@@ -34,12 +34,9 @@
     ] },
     { href: "office.html", label: "행정", sub: [
       { href: "office.html#notice", label: "공지사항" },
-      { href: "office.html#give", label: "온라인 헌금" },
-      { href: "office.html#receipt", label: "기부금영수증" },
-      { href: "office.html#rooms", label: "모임장소 확인" },
-      { href: "office.html#reserve", label: "장소신청" },
-      { href: "office.html#edu", label: "교육 자료실" },
-      { href: "office.html#worship-lib", label: "예배 자료실" },
+      { href: "office.html#give", label: "헌금 · 기부금영수증" },
+      { href: "office.html#rooms", label: "모임 장소 · 장소 신청" },
+      { href: "office.html#lib", label: "자료실" },
       { href: "office.html#app", label: "앱 설치 안내" },
     ] },
     // 사진첩: 위 메뉴 맨 오른쪽, 교회행사·다음세대 행사 둘로 나눔(2026-12-01 목사님). 나누는 기준은 js/home-news.js NEXTGEN_CATS
@@ -310,7 +307,7 @@
             .filter((it) => {
               if (it.href.charAt(0) !== "#") return true;             // 다른 페이지로 가는 항목(교구사역 등)
               const el = document.getElementById(it.href.slice(1));
-              return !!el && !el.hidden;
+              return !!el && !el.hidden && !el.closest(".page-hero");   // 표지 안에 이미 있는 것(행정의 공지사항)은 차례에서 뺀다
             })
         : Array.prototype.slice.call(document.querySelectorAll("body > section[id], body > main > section[id]"))
             .filter((s) => !s.hidden)

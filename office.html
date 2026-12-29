@@ -16,146 +16,110 @@
   <script src="js/page-slide.js?v=20261005ts"></script>
   <link rel="stylesheet" href="css/style.css?v=20261121pair" />
   <link rel="stylesheet" href="css/refresh.css?v=20261209lx16" />
+  <link rel="stylesheet" href="css/office.css?v=20261229" />
 </head>
 <body>
 
-  <!-- ===== 행정 (2026-09-29 새로 만듦) =====
-       위 메뉴 '행정' 의 항목: 공지사항 · 온라인 헌금 · 기부금영수증 · 모임장소 확인 · 장소신청 · 교육 자료실 · 예배 자료실 · 앱 설치 안내
-       모임장소 확인 · 장소신청은 아직 자리만 만들어 둔 상태(준비 중). -->
-  <section class="page-hero ph-pen-hero">
-    <h1>행정</h1>
-    <p>교회 전반에 걸친 자료들을 <span class="nw">한 곳에</span> 모았습니다.</p>
-  </section>
-
-  <!-- ===== 공지사항 (2026-09-29 공동체와 양육에서 옮겨 옴) ===== -->
-  <section id="notice" class="block">
-    <div class="container">
-      <div class="block-head">
-        <span class="eyebrow2">NOTICE</span>
+  <!-- ===== 행정 (2026-12-29 목사님: 한 페이지로 모음) =====
+       표지에 공지사항, 아래 한 화면에 헌금·영수증 / 모임 장소·장소 신청 / 자료실. 꾸밈은 css/office.css -->
+  <section class="page-hero of-hero">
+    <div class="of-sky" aria-hidden="true"><svg viewBox="0 0 1440 900" preserveAspectRatio="xMaxYMid slice"><g transform="rotate(-12 1190 250)"><ellipse cx="1190" cy="250" rx="34" ry="15" opacity="0.33"/><ellipse cx="1190" cy="250" rx="68" ry="30" opacity="0.33"/><ellipse cx="1190" cy="250" rx="102" ry="45" opacity="0.32"/><ellipse cx="1190" cy="250" rx="136" ry="60" opacity="0.31"/><ellipse cx="1190" cy="250" rx="170" ry="75" opacity="0.31"/><ellipse cx="1190" cy="250" rx="204" ry="90" opacity="0.30"/><ellipse cx="1190" cy="250" rx="238" ry="105" opacity="0.29"/><ellipse cx="1190" cy="250" rx="272" ry="120" opacity="0.28"/><ellipse cx="1190" cy="250" rx="306" ry="135" opacity="0.28"/><ellipse cx="1190" cy="250" rx="340" ry="150" opacity="0.27"/><ellipse cx="1190" cy="250" rx="374" ry="165" opacity="0.26"/><ellipse cx="1190" cy="250" rx="408" ry="180" opacity="0.26"/><ellipse cx="1190" cy="250" rx="442" ry="194" opacity="0.25"/><ellipse cx="1190" cy="250" rx="476" ry="209" opacity="0.24"/><ellipse cx="1190" cy="250" rx="510" ry="224" opacity="0.24"/><ellipse cx="1190" cy="250" rx="544" ry="239" opacity="0.23"/><ellipse cx="1190" cy="250" rx="578" ry="254" opacity="0.22"/><ellipse cx="1190" cy="250" rx="612" ry="269" opacity="0.21"/><ellipse cx="1190" cy="250" rx="646" ry="284" opacity="0.21"/><ellipse cx="1190" cy="250" rx="680" ry="299" opacity="0.20"/><ellipse cx="1190" cy="250" rx="714" ry="314" opacity="0.19"/><ellipse cx="1190" cy="250" rx="748" ry="329" opacity="0.19"/><ellipse cx="1190" cy="250" rx="782" ry="344" opacity="0.18"/><ellipse cx="1190" cy="250" rx="816" ry="359" opacity="0.17"/><ellipse cx="1190" cy="250" rx="850" ry="374" opacity="0.17"/><ellipse cx="1190" cy="250" rx="884" ry="389" opacity="0.16"/><ellipse cx="1190" cy="250" rx="918" ry="404" opacity="0.15"/><ellipse cx="1190" cy="250" rx="952" ry="419" opacity="0.14"/><ellipse cx="1190" cy="250" rx="986" ry="434" opacity="0.14"/><ellipse cx="1190" cy="250" rx="1020" ry="449" opacity="0.13"/><ellipse cx="1190" cy="250" rx="1054" ry="464" opacity="0.12"/><ellipse cx="1190" cy="250" rx="1088" ry="479" opacity="0.12"/><ellipse cx="1190" cy="250" rx="1122" ry="494" opacity="0.11"/><ellipse cx="1190" cy="250" rx="1156" ry="509" opacity="0.10"/><ellipse cx="1190" cy="250" rx="1190" ry="524" opacity="0.10"/><ellipse cx="1190" cy="250" rx="1224" ry="539" opacity="0.10"/><ellipse cx="1190" cy="250" rx="1258" ry="554" opacity="0.10"/><ellipse cx="1190" cy="250" rx="1292" ry="568" opacity="0.10"/><ellipse cx="1190" cy="250" rx="1326" ry="583" opacity="0.10"/><ellipse cx="1190" cy="250" rx="1360" ry="598" opacity="0.10"/><ellipse cx="1190" cy="250" rx="1394" ry="613" opacity="0.10"/><ellipse cx="1190" cy="250" rx="1428" ry="628" opacity="0.10"/><ellipse cx="1190" cy="250" rx="1462" ry="643" opacity="0.10"/><ellipse cx="1190" cy="250" rx="1496" ry="658" opacity="0.10"/><ellipse cx="1190" cy="250" rx="1530" ry="673" opacity="0.10"/><circle cx="1005" cy="212" r="14" fill="#fff" opacity=".16"/><circle cx="1005" cy="212" r="4" fill="#FFF8E4" opacity=".95"/><circle cx="860" cy="327" r="20" fill="#fff" opacity=".16"/><circle cx="860" cy="327" r="6" fill="#FFF8E4" opacity=".95"/><circle cx="406" cy="151" r="17" fill="#fff" opacity=".16"/><circle cx="406" cy="151" r="5" fill="#FFF8E4" opacity=".95"/><circle cx="232" cy="403" r="14" fill="#fff" opacity=".16"/><circle cx="232" cy="403" r="4" fill="#FFF8E4" opacity=".95"/></g></svg></div>
+    <div class="of-wrap">
+      <div>
+        <div class="of-title">
+          <h1>행정</h1>
+          <details class="of-app" id="app">
+            <summary>앱 설치 안내</summary>
+            <div class="of-app-pop">
+              <p>홈 화면에 앱으로 추가하면 더 빠르게 이용할 수 있습니다. 새 기능이 보이지 않으면 ‘앱 업데이트’를 눌러 주세요.</p>
+              <div class="app-actions">
+                <button type="button" class="btn btn-solid" id="appInstallBtn">앱 설치하기</button>
+                <button type="button" class="btn btn-line" id="appUpdateBtn">앱 업데이트</button>
+              </div>
+              <p class="app-hint" id="appHint">아이폰은 Safari에서 ‘공유 → 홈 화면에 추가’, 안드로이드는 브라우저 메뉴(⋮)에서 ‘앱 설치’로 설치됩니다.</p>
+            </div>
+          </details>
+        </div>
+        <p class="of-lead">교회 전반에 걸친 자료들을 <span class="nw">한 곳에</span> 모았습니다.</p>
+      </div>
+      <div class="of-notice" id="notice">
         <h2>공지사항</h2>
-        <p>교회의 안내와 소식을 전합니다.</p>
+        <div class="nt-wrap" id="communityNoticeBox"><p class="qt-loading">공지를 불러오는 중…</p></div>
       </div>
-      <div class="nt-wrap" id="communityNoticeBox"><p class="qt-loading">공지를 불러오는 중…</p></div>
     </div>
   </section>
 
-  <!-- ===== 온라인 헌금 ===== -->
-  <section id="give" class="block block-alt">
+  <section class="block of-main" id="ofMain">
     <div class="container">
-      <div class="block-head">
-        <span class="eyebrow2">OFFERING</span>
-        <h2>온라인 헌금</h2>
-        <p>교회에 오지 못하시는 날에도 계좌로 헌금하실 수 있습니다.<br />정성을 다해 드리는 헌금에 감사드립니다.</p>
-      </div>
-      <!-- 계좌는 js/church.js 의 give 에 적으면 여기와 바닥글 버튼에 함께 나타난다 -->
-      <div class="office-card" id="officeGive"></div>
-    </div>
-  </section>
-
-  <!-- ===== 기부금영수증 ===== -->
-  <section id="receipt" class="block">
-    <div class="container">
-      <div class="block-head">
-        <span class="eyebrow2">DONATION RECEIPT</span>
-        <h2>기부금영수증</h2>
-        <div data-tax="off"><p>연말정산용 기부금영수증은<br />재정부로 문의 바랍니다.</p></div>
-        <div data-tax="on" hidden><p>연말정산에 쓰실 기부금영수증을<br />온라인으로 신청하실 수 있습니다.</p></div>
-      </div>
-      <!-- 신청 순서와 단추: js/config.js 의 TAX_APPLY_OPEN 이 true 일 때만 보인다 -->
-      <div data-tax="on" hidden>
-      <ol class="office-steps">
-        <li><span class="os-num">1</span><strong>로그인</strong><p>홈페이지 오른쪽 위 ‘로그인’을 눌러 들어오세요.</p></li>
-        <li><span class="os-num">2</span><strong>내 정보</strong><p>내 이름을 누르면 ‘내 정보’ 화면이 열립니다.</p></li>
-        <li><span class="os-num">3</span><strong>신청서 작성</strong><p>‘연말정산(기부금 영수증) 신청’ 칸을 채워 주세요.</p></li>
-        <li><span class="os-num">4</span><strong>발급</strong><p>교회에서 확인한 뒤 영수증을 발급해 드립니다.</p></li>
-      </ol>
-      <div class="office-actions">
-        <a class="btn btn-solid" href="admin.html#tax">기부금영수증 신청하러 가기</a>
-      </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ===== 모임장소 확인 (준비 중 — 자리만) ===== -->
-  <section id="rooms" class="block block-alt">
-    <div class="container">
-      <div class="block-head">
-        <span class="eyebrow2">MEETING PLACES</span>
-        <h2>모임장소 확인</h2>
-        <p>구역·전도회·부서 모임이 어디에서 모이는지 한눈에 보실 수 있도록 준비하고 있습니다.</p>
-      </div>
-      <div class="office-card office-soon">
-        <span class="soon-badge">준비 중</span>
-        <p>곧 이곳에서 모임별 장소와 시간을 확인하실 수 있습니다.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- ===== 장소신청 (준비 중 — 자리만) ===== -->
-  <section id="reserve" class="block">
-    <div class="container">
-      <div class="block-head">
-        <span class="eyebrow2">RESERVATION</span>
-        <h2>장소신청</h2>
-        <p>교회 장소를 모임이나 행사에 쓰고 싶으실 때 신청하는 곳입니다.</p>
-      </div>
-      <div class="office-card office-soon">
-        <span class="soon-badge">준비 중</span>
-        <p>온라인 신청을 준비하고 있습니다.<br />그 전까지는 교회 사무실로 연락해 주시면 도와드립니다.</p>
-        <a class="btn btn-line" id="officeTel" href="tel:07043551598">☎ 070-4355-1598</a>
+      <div class="of-grid">
+        <article class="of-box" id="give">
+          <h2><span id="receipt"></span>헌금 · 기부금영수증</h2>
+          <div class="of-part">
+            <h3>온라인 헌금</h3>
+            <!-- 계좌는 js/church.js 의 give 에 적으면 여기와 바닥글 버튼에 함께 나타난다 -->
+            <div class="office-card" id="officeGive"></div>
+          </div>
+          <div class="of-part">
+            <h3>기부금영수증</h3>
+            <!-- 신청 순서와 단추: js/config.js 의 TAX_APPLY_OPEN 이 true 일 때만 보인다 -->
+            <div data-tax="off"><p>연말정산용 기부금영수증은 <span class="nw">재정부로 문의 바랍니다.</span></p></div>
+            <div data-tax="on" hidden>
+              <p>연말정산에 쓰실 기부금영수증을 온라인으로 신청하실 수 있습니다.</p>
+              <ol class="of-steps"><li>오른쪽 위 ‘로그인’</li><li>내 이름을 눌러 ‘내 정보’</li><li>신청서를 채워 보내기</li><li>교회에서 확인한 뒤 발급</li></ol>
+              <a class="btn btn-solid" href="admin.html#tax">기부금영수증 신청하러 가기</a>
+            </div>
+          </div>
+        </article>
+        <article class="of-box" id="rooms">
+          <h2><span id="reserve"></span>모임 장소 · 장소 신청</h2>
+          <div class="of-part">
+            <h3>모임 장소 확인 <span class="soon-badge">준비 중</span></h3>
+            <p>곧 이곳에서 모임별 장소와 시간을 확인하실 수 있습니다.</p>
+          </div>
+          <div class="of-part">
+            <h3>장소 신청 <span class="soon-badge">준비 중</span></h3>
+            <p>온라인 신청을 준비하고 있습니다. 그 전까지는 교회 사무실로 연락해 주시면 도와드립니다.</p>
+            <a class="btn btn-line" id="officeTel" href="tel:07043551598">☎ 070-4355-1598</a>
+          </div>
+        </article>
+        <article class="of-box" id="lib">
+          <h2>자료실</h2>
+          <div class="of-part">
+            <h3>교육 자료실</h3>
+            <p>리더 대본, 교재 등 교육 자료를 내려받을 수 있습니다. (로그인한 교인 전용)</p>
+            <button type="button" class="btn btn-solid" data-lib="edu">교육 자료실 열기</button>
+          </div>
+          <div class="of-part">
+            <h3>예배 자료실</h3>
+            <p>순서지, 주보, 악보, 음원 등 예배 자료를 내려받을 수 있습니다. (로그인한 교인 전용)</p>
+            <button type="button" class="btn btn-solid" data-lib="worship-lib">예배 자료실 열기</button>
+          </div>
+        </article>
       </div>
     </div>
   </section>
 
-  <!-- ===== 교육 자료실 (회원 전용, 2026-09-29 자료실에서 옮겨 옴) ===== -->
-  <section id="edu" class="block block-alt">
-    <div class="container">
-      <div class="block-head">
-        <span class="eyebrow2">LIBRARY</span>
-        <h2>교육 자료실</h2>
-        <p>리더 대본·교재 등 교육 자료를 카테고리별로 내려받을 수 있습니다. (로그인한 교인 전용)</p>
+  <!-- 자료실 단추를 눌렀을 때만 나타나는 화면 -->
+  <section class="block of-main" id="ofLib" hidden>
+    <div class="container of-lib">
+      <div class="of-tabs" role="tablist">
+        <button type="button" role="tab" data-lib="edu" aria-selected="true">교육 자료실</button>
+        <button type="button" role="tab" data-lib="worship-lib" aria-selected="false">예배 자료실</button>
+        <button type="button" class="of-close" id="ofLibClose">닫기</button>
       </div>
-      <div id="resourceArea"><p class="qt-loading">불러오는 중…</p></div>
+      <div id="lib-edu"><div id="resourceArea"><p class="qt-loading">불러오는 중…</p></div></div>
+      <div id="lib-worship-lib" hidden><div id="resourceAreaWorship"><p class="qt-loading">불러오는 중…</p></div></div>
     </div>
   </section>
 
-  <!-- ===== 예배 자료실 (회원 전용, 2026-09-29 예배와 말씀·자료실에서 옮겨 옴) ===== -->
-  <section id="worship-lib" class="block">
-    <div class="container">
-      <div class="block-head">
-        <span class="eyebrow2">WORSHIP</span>
-        <h2>예배 자료실</h2>
-        <p>예배 순서지·주보·PPT·찬양 악보·음원·영상 등 예배 자료를 카테고리별로 올리고 내려받을 수 있습니다. (로그인한 교인 전용)</p>
-      </div>
-      <div id="resourceAreaWorship"><p class="qt-loading">불러오는 중…</p></div>
-    </div>
-  </section>
-
-  <!-- ===== 앱 설치 안내 (설치 / 최신화, 2026-09-29 자료실에서 옮겨 옴) ===== -->
-  <section id="app" class="block block-alt">
-    <div class="container">
-      <div class="block-head">
-        <span class="eyebrow2">APP</span>
-        <h2>앱 설치 안내</h2>
-        <p>홈 화면에 앱으로 추가하면 더 빠르게 이용할 수 있습니다.<br class="askai-br" /><strong>상담 AI(말씀지기) 등 새 기능을 원활하게 이용하시려면, 가끔 ‘앱 업데이트’를 눌러 최신 상태로 유지해 주세요.</strong></p>
-      </div>
-      <div class="app-actions">
-        <button type="button" class="btn btn-solid" id="appInstallBtn">📲 앱 설치하기</button>
-        <button type="button" class="btn btn-line" id="appUpdateBtn">🔄 앱 업데이트</button>
-      </div>
-      <p class="app-hint" id="appHint">아이폰은 Safari에서 ‘공유 → 홈 화면에 추가’, 안드로이드는 브라우저 메뉴(⋮)에서 ‘앱 설치’로 설치됩니다.</p>
-    </div>
-  </section>
-
-  <script src="js/office-sketch.js?v=20261002small"></script>
   <script src="js/church.js?v=20260926denom"></script>
   <script src="js/brand.js?v=1"></script>
   <script src="js/config.js?v=20261229tax"></script>
   <script>document.querySelectorAll("[data-tax]").forEach(function (e) { e.hidden = (e.dataset.tax === "on") !== (window.TAX_APPLY_OPEN === true); });</script>
-  <script src="js/layout.js?v=20261229docs"></script>
+  <script src="js/layout.js?v=20261229office"></script>
   <script src="js/counsel.js?v=20261010guest"></script>
   <script src="js/upload.js?v=20261005conti"></script>
-  <script src="js/notices.js?v=20261004board"></script>
+  <script src="js/notices.js?v=20261229office"></script>
   <script src="js/resources.js?v=20261010guest"></script>
   <script>
   (function () {
@@ -220,12 +184,46 @@
         });
       } else {
         box.classList.add("office-soon");
-        box.innerHTML = '<span class="soon-badge">준비 중</span><p>헌금 계좌 안내를 준비하고 있습니다.<br />궁금하신 점은 교회 사무실로 문의해 주세요.</p>';
+        box.innerHTML = '<p>헌금 계좌 안내를 준비하고 있습니다. 궁금하신 점은 교회 사무실로 문의해 주세요.</p>';
       }
       // 전화번호도 church.js 값으로
       var tel = document.getElementById("officeTel");
       if (tel && C.phone) { tel.href = "tel:" + C.phone.replace(/[^0-9+]/g, ""); tel.textContent = "☎ " + C.phone; }
     })();
+  </script>
+  <script>
+  // 자료실 열고 닫기 · 주소(#edu, #worship-lib, #app)로 바로 열기
+  (function () {
+    var sec = document.getElementById("ofLib"), app = document.getElementById("app");
+    var wide = window.matchMedia("(min-width: 1025px) and (hover: hover) and (pointer: fine)");
+    // 컴퓨터는 공통 장치(js/layout.js)로 한 화면씩 부드럽게, 휴대폰은 바로 그 자리로
+    function go(el) {
+      requestAnimationFrame(function () {
+        if (wide.matches && window.__snapGlideTo) window.__snapGlideTo(el.closest("section").getBoundingClientRect().top + window.scrollY);
+        else el.scrollIntoView({ behavior: "instant", block: "start" });
+      });
+    }
+    function open(id) {
+      ["edu", "worship-lib"].forEach(function (k) { document.getElementById("lib-" + k).hidden = k !== id; });
+      sec.querySelectorAll("[role=tab]").forEach(function (b) { b.setAttribute("aria-selected", String(b.dataset.lib === id)); });
+      sec.hidden = false; go(sec);
+    }
+    document.querySelectorAll("[data-lib]").forEach(function (b) { b.addEventListener("click", function () { open(b.dataset.lib); }); });
+    document.getElementById("ofLibClose").addEventListener("click", function () {
+      sec.hidden = true; go(document.getElementById("lib"));
+    });
+    function byHash() {
+      var h = location.hash.slice(1);
+      if (h === "edu" || h === "worship-lib") open(h);
+      if (h === "app") { app.open = true; window.scrollTo(0, 0); }
+    }
+    window.addEventListener("hashchange", byHash); byHash();
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest('a[href$="#app"]');
+      if (a) setTimeout(function () { app.open = true; }, 0);   // 위 메뉴의 「앱 설치 안내」
+      else if (app.open && !app.contains(e.target)) app.open = false;
+    });
+  })();
   </script>
 </body>
 </html>
