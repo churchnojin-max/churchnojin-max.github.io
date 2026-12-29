@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ko" class="ck-wait">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
+  <title>시험 화면</title>
+  <meta name="theme-color" content="#1A3A2F" />
+  <link rel="icon" href="images/favicon-32.png?v=20260926icon2" />
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png?v=20260926icon2" />
+  <meta name="apple-mobile-web-app-title" content="○○교회" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+KR:wght@400;600;700&family=Cormorant+Garamond:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=20261121pair" />
+  <style>
+    .qtc-card{padding:26px 28px}
+    .qtc-badge{display:inline-block;font-size:.78rem;font-weight:700;color:#fff;background:var(--accent,#1A3A2F);padding:5px 14px;border-radius:20px;letter-spacing:.03em}
+    .qtc-title{font-family:"Noto Serif KR",serif;font-size:1.35rem;line-height:1.5;color:var(--ink,#1a1a1a);margin:14px 0 4px;word-break:keep-all}
+    .qtc-ref{color:var(--accent,#1A3A2F);font-size:.95rem;font-weight:600;margin:0 0 18px}
+    .qtc-bible{background:var(--paper-alt,#faf8f3);border:1px solid var(--line,#e3e7ee);border-radius:12px;padding:18px 22px;margin-bottom:20px}
+    .qtc-verse{display:flex;gap:10px;padding:4px 0;font-family:"Noto Serif KR",serif;font-size:1.02rem;line-height:1.8;color:var(--ink,#1a1a1a)}
+    .qtc-vn{flex:0 0 auto;color:var(--accent,#1A3A2F);font-weight:700;font-size:.82rem;min-width:20px;margin-top:4px}
+    .qtc-head{font-family:"Noto Serif KR",serif;font-size:1.02rem;color:var(--accent,#1A3A2F);margin:22px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line,#e3e7ee)}
+    .qtc-body p{font-size:.98rem;line-height:1.9;color:var(--ink,#1a1a1a);word-break:keep-all;margin:0 0 12px}
+    .qtc-body p:last-child{margin-bottom:0}
+    .qtc-amen{border-top:1px solid var(--line,#e3e7ee);padding-top:16px;margin-top:6px}
+    .qtc-amen label{display:flex;align-items:center;gap:9px;cursor:pointer;font-size:.95rem;font-weight:600;color:var(--ink,#1a1a1a)}
+    .qtc-amen input{width:19px;height:19px;cursor:pointer;accent-color:var(--accent,#1A3A2F)}
+    .qtc-amen-done{color:#1e874b;font-weight:700;font-size:.95rem}
+    /* 모바일: 안쪽 성경본문 박스의 테두리·배경·여백을 없애 바깥 박스 하나로 보이게 함 */
+    @media(max-width:480px){
+      #dashRoot .form-card{padding:16px 14px}
+      .qtc-card{padding:16px 14px}
+      .qtc-bible{background:none;border:none;padding:0;margin-bottom:16px}
+      .qtc-verse{font-size:.96rem}
+      .qtc-bookentry{padding:9px 10px}
+      .qtc-bookentry-body .qtc-bible{margin-bottom:12px}
+    }
+  </style>
+  <link rel="stylesheet" href="css/refresh.css?v=20261209lx16" />
+  <link rel="stylesheet" href="css/dashboard-check.css?v=20261229ck" />
+</head>
+<body>
+
+  <section class="page-hero dn-hero">
+    <h1>교회 서류</h1>
+    <p>담임목사님과 지정한 분만 볼 수 있습니다.</p>
+  </section>
+
+  <section class="block">
+    <div class="container dn-wrap">
+      <div class="dn dn-one"><div class="dn-panel dn-pad"><div id="churchDocs"><p class="qt-loading">확인 중입니다…</p></div></div></div>
+    </div>
+  </section>
+  <script src="js/church.js?v=20260926denom"></script>
+  <script src="js/brand.js?v=1"></script>
+  <script src="js/config.js?v=20261120lib"></script>
+  <script src="js/church-docs-check.js?v=20261229ck"></script>
+</body>
+</html>
