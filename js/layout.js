@@ -53,12 +53,7 @@
     // 목회행정은 목회행정 권한(심방·상담·설교) 또는 예배 권한(이달의 찬양·주보)이 있으면 열리고, 안의 탭도 권한별로 나뉜다.
     { href: "finance.html", label: "교회행정", adminOnly: true, sub: [
       { href: "finance.html", label: "재정관리", perm: "canFinance" },
-      { href: "gyojeok.html", label: "교적관리", perm: "canGyojeok" },
-      { href: "affairs.html", label: "목회행정", perm: "canAffairs|canWorship" },
-      // 목회도구(2026-12-01 목사님): 옛 '주보 제작 및 배포' 자리. 주보는 PC 의 목회도구에서 만들고 바로 올린다.
-      // tool.html 이 nojin-tool: 링크로 이 PC 의 목회도구를 연다(목회도구\홈페이지에서_열기_등록.ps1 로 PC 마다 한 번 등록)
-      { href: "tool.html", label: "목회도구", perm: "canWorship" },
-      { href: "home-settings.html", label: "홈페이지 설정", perm: "canHomepage" },
+      // 재정에 관한 것끼리 위로 모음(2026-12-29 목사님)
       // 온라인 재정부(2026-12-22): 재정부 엑셀·워드·사진 올리기→장부→통계. 담임목사와, 목사님이 권한을 준 재정부장·부원만(fin_role)
       { href: "treasury.html", label: "온라인 재정부", perm: "!finRole" },
       // 재정부 청구·결재(2026-12-01): 영수증 청구→재정부 확인→담임목사 결재→지급, 헌금 계수. 앞의 "!" = 관리자라도 이 권한이 있어야만 보임
@@ -68,6 +63,12 @@
       { href: "claims-practice.html", label: "재정 청구 연습하기", perm: "!practice" },
       // 영수증 올리기(2026-12-19): 휴대폰으로 찍어 올리면 목사님 몫은 사무실 PC 목회 작업실 「영수증 청구」로(receipt.html · js/receipt.js)
       { href: "receipt.html", label: "영수증 올리기", perm: "!canClaims" },
+      { href: "gyojeok.html", label: "교적관리", perm: "canGyojeok" },
+      { href: "affairs.html", label: "목회행정", perm: "canAffairs|canWorship" },
+      // 목회도구(2026-12-01 목사님): 옛 '주보 제작 및 배포' 자리. 주보는 PC 의 목회도구에서 만들고 바로 올린다.
+      // tool.html 이 nojin-tool: 링크로 이 PC 의 목회도구를 연다(목회도구\홈페이지에서_열기_등록.ps1 로 PC 마다 한 번 등록)
+      { href: "tool.html", label: "목회도구", perm: "canWorship" },
+      { href: "home-settings.html", label: "홈페이지 설정", perm: "canHomepage" },
     ] },
     // 사이트맵: 상단 메뉴는 4개로 간소화하기 위해 빼고, 푸터에서만 보이게 함(footerOnly)
     { href: "sitemap.html", label: "사이트맵", footerOnly: true },
