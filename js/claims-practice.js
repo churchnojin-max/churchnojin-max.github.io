@@ -111,7 +111,7 @@
   var WIDE = true, OPEN = 0, HELP = document.getElementById("prGuide");
   var TITLE = {
     home: ["재정 현황", "수입과 지출, 결재 대기, 예산 집행을 한눈에 봅니다"], claim: ["지출 청구서 작성", "위에서부터 차례로 적고, 청구서를 확인한 뒤 상신합니다"], own: ["담임목사 지출 청구", "본인은 결재하지 않고 재정부장이 전결합니다"],
-    mine: ["청구 내역", "상신한 청구서가 어디까지 갔는지 봅니다"], approve: ["결재함", "한 건을 누르면 바로 아래에 청구서가 펼쳐집니다"], close: ["결산", "예산과 결산을 대조하고 문서로 내보냅니다"], help: ["사용법", "화면을 보면서 차례대로 따라 해 보세요"] };
+    mine: ["청구 내역", "상신한 청구서가 어디까지 갔는지 봅니다"], approve: ["결재함", "한 건을 누르면 바로 아래에 청구서가 펼쳐집니다"], income: ["수입", "헌금과 입금을 구분해 적고 목적헌금의 남은 돈을 봅니다"], month: ["월 마감", "장부와 통장이 맞는지 보고 그달을 마감합니다"], close: ["결산", "예산과 결산을 대조하고 문서로 내보냅니다"], help: ["사용법", "화면을 보면서 차례대로 따라 해 보세요"] };
   function render() {
     WIDE = window.innerWidth >= 860;
     var wait = CLAIMS.filter(myTurn).length, list = [];
@@ -120,14 +120,14 @@
     if (P.isOwner) list.push(["own", "담임목사 청구"]);
     list.push(["mine", "청구 내역"]);
     if (P.finStaff) list.push(["approve", "결재함" + (wait ? "<i>" + wait + "</i>" : "")]);
-    if (P.isOwner) list.push(["close", "결산"]);
+    if (P.isOwner) list.push(["income", "수입"], ["month", "월 마감"], ["close", "결산"]);
     if (HELP) list.push(["help", "사용법"]);
     if (!list.some(function (t) { return t[0] === TAB; })) TAB = "claim";
-    root.innerHTML = '<div class="hd"><h1>' + TITLE[TAB][0] + "</h1><p>" + TITLE[TAB][1] + '</p></div><nav class="clm-tabs" aria-label="재정 메뉴">' +
+    root.innerHTML = '<div class="hd"><h1>' + TITLE[TAB][0] + "</h1><p>" + TITLE[TAB][1] + '</p></div><nav class="clm-tabs' + (list.length > 5 ? " many" : "") + '" aria-label="재정 메뉴">' +
       list.map(function (t) { return '<button type="button" data-t="' + t[0] + '" class="' + (t[0] === TAB ? 'on" aria-current="page' : "") + '">' + t[1] + "</button>"; }).join("") + '</nav><div class="test"></div><div id="clmMain"></div>';
     $(".clm-tabs").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; TAB = b.dataset.t; OPEN = 0; render(); };
     OWNTAB = TAB === "own";
-    ({ home: vHome, claim: vClaim, own: vClaim, mine: vMine, approve: vApprove, close: vClose, help: function () { HELP.hidden = false; main().appendChild(HELP); } })[TAB]();
+    ({ home: vHome, claim: vClaim, own: vClaim, mine: vMine, approve: vApprove, income: vIncome, month: vMonth, close: vClose, help: function () { HELP.hidden = false; main().appendChild(HELP); } })[TAB]();
   }
   window.addEventListener("resize", function () { if (P.canClaims && $(".clm-tabs") && window.innerWidth >= 860 !== WIDE) render(); });
 
@@ -178,7 +178,7 @@
     var d = DRAFT;
     if (n === 1) return !d.comm ? "위원회를 눌러 주세요." : !d.dept ? "부서를 눌러 주세요." : !d.item ? "예산과목을 눌러 주세요." : "";
     if (n === 2) return !d.title.trim() ? "적요를 적어 주세요." : !d.account.trim() ? "지급계좌를 적어 주세요." : "";
-    if (n === 3) return !d.lines.length ? "영수증을 올려 주세요." : d.lines.some(function (l) { return !(+l.amt > 0); }) ? "금액이 비어 있는 줄이 있습니다." : "";
+    if (n === 3) return !d.lines.length ? "영수증을 올려 주세요." : d.lines.some(function (l) { return l.hard; }) ? "이미 청구한 영수증이 있습니다. 그 줄의 「삭제」를 눌러 주세요." : d.lines.some(function (l) { return !(+l.amt > 0); }) ? "금액이 비어 있는 줄이 있습니다." : d.lines.some(function (l) { return l.dup && !l.okdup; }) ? "겹치는 영수증이 있습니다. 맞는지 보고 표시해 주세요." : "";
     return missing(1) || missing(2) || missing(3);
   }
   // 고르는 칸: 컴퓨터는 이름표 옆에 나란히, 휴대폰은 큰 줄로(고른 것은 접히고, 다시 누르면 바꿀 수 있음)
@@ -188,7 +188,26 @@
     var shut = cur && !last && list.length > 1;
     return '<section class="box pk"><h2' + (shut ? ' data-back="' + kind + '" role="button" tabindex="0"' : "") + ">" + no + " " + (cur ? label : label + "을 누르세요".replace("을", /[회서]$/.test(label) ? "를" : "을")) + (shut ? "<small>" + esc(cur) + "<u>바꾸기</u></small>" : "") + "</h2>" + (shut ? "" : bt) + "</section>";
   }
-  function draftDoc() { var d = DRAFT; return docView({ draft: true, own: d.own, log: [], dept: [d.comm, d.dept].filter(Boolean).join(" -⁠> "), item: d.item, title: d.title.trim(), bank_account: d.account.trim(), memo: (d.memo || "").trim(), total: sumL(d.lines), lines: d.lines.map(function (l) { return { store: l.store, rdate: l.date, amount: l.amt, img_path: l.img, pay: l.pay }; }) }); }
+  function draftDoc() { var d = DRAFT; return docView({ draft: true, own: d.own, log: [], dept: [d.comm, d.dept].filter(Boolean).join(" -⁠> "), item: d.item, title: d.title.trim(), bank_account: d.account.trim(), memo: (d.memo || "").trim(), total: sumL(d.lines), lines: d.lines.map(function (l) { return { store: l.store, rdate: l.date, amount: l.amt, img_path: l.img, pay: l.pay, memo: dupMemo(l) }; }) }); }
+  // 같은 영수증 두 번 막기(2026-12-29): 같은 사진이면 상신할 수 없고, 날짜와 금액이 같으면 다른 영수증인지 직접 표시해야 한다. 반려된 청구서는 다시 낼 수 있게 세지 않는다.
+  function dupMemo(l) { return l.dup && l.okdup ? "겹침 확인: " + l.dup + " 청구인이 다른 영수증이라고 표시함" : ""; }
+  function dupScan() {
+    var d = DRAFT; if (!d || !d.lines.length) return Promise.resolve();
+    return rpc("fin_dup_check", { p_lines: d.lines.map(function (l) { return { hash: l.img ? l.hash : "", date: l.date, amt: +l.amt || 0 }; }) }).catch(function () { return []; }).then(function (r) {
+      if (DRAFT !== d) return;
+      d.lines.forEach(function (l, i) {
+        var h = null; (r || []).forEach(function (x) { if (x.i === i) h = { hard: x.hard || /같은 사진/.test(x.msg), msg: x.msg }; });
+        d.lines.slice(0, i).forEach(function (x) { if (h && h.hard) return; if (l.img && x.img && x.hash === l.hash) h = { hard: true, msg: "이 청구서에 같은 사진이 이미 있습니다." }; else if (!h && +l.amt > 0 && +x.amt === +l.amt && x.date === l.date) h = { msg: "이 청구서에 날짜와 금액이 같은 줄이 또 있습니다." }; });
+        var m = h ? h.msg : ""; if (m !== (l.dup || "")) l.okdup = false; l.dup = m; l.hard = !!(h && h.hard);
+      });
+      root.querySelectorAll("[data-note]").forEach(function (n) { var l = d.lines[+n.dataset.note]; if (l) n.innerHTML = noteOf(l, +n.dataset.note); });
+      if ($("#whyNot")) toggleSubmit();
+    });
+  }
+  function noteOf(l, i) {
+    return (l.err ? '<span class="warn">' + esc(l.err) + " </span>" : "") + (l.unsure ? '<span class="warn">금액을 확인해 주세요 </span>' : "") + (l.raw ? '<span class="mut">읽은 내용: ' + esc(l.raw) + "</span>" : "") +
+      (l.dup ? '<div class="dup"><b>' + esc(l.dup) + "</b>" + (l.hard ? "두 번 청구할 수 없습니다. 이 줄을 삭제해 주세요." : '<label><input type="checkbox" data-okd="' + i + '"' + (l.okdup ? " checked" : "") + "> 확인했습니다. 서로 다른 영수증입니다</label>") + "</div>" : "");
+  }
   function showDoc() { if (!$("#docv")) return; $("#docv").innerHTML = draftDoc(); root.querySelectorAll("#docv img[data-path]").forEach(function (i) { i.src = i.dataset.path; i.onclick = function () { zoom(i.src); }; }); }
   function vClaim() {
     if (DONE) return vDone();
@@ -229,6 +248,8 @@
       $("#addline").onclick = function () { d.lines.push({ date: today(), store: "", amt: 0, img: null, cat: "기타", pay: "" }); vClaim(); };
       var L = $("#lines");
       L.oninput = function (e) { var t = e.target; if (!t.dataset.k) return; var l = d.lines[+t.dataset.i]; l[t.dataset.k] = t.dataset.k === "amt" ? +String(t.value).replace(/[^\d]/g, "") : t.value; if (t.dataset.k === "amt") l.unsure = false; $("#tot").textContent = won(sumL(d.lines)); toggleSubmit(); showDoc(); };
+      L.onchange = function (e) { var t = e.target; if (t.dataset.okd !== undefined) { d.lines[+t.dataset.okd].okdup = t.checked; toggleSubmit(); showDoc(); } else if (/^(date|amt)$/.test(t.dataset.k)) dupScan(); };
+      dupScan();
       L.onclick = function (e) { var t = e.target; if (t.dataset.del !== undefined) { d.lines.splice(+t.dataset.del, 1); vClaim(); } else if (t.dataset.zoom !== undefined) zoom(d.lines[+t.dataset.zoom].img); };
     }
     showDoc(); toggleSubmit();
@@ -240,7 +261,7 @@
       '<label class="f">금액<input class="amt" data-k="amt" data-i="' + i + '" value="' + (l.amt || "") + '" inputmode="numeric"></label>' +
       '<label class="f">결제<input data-k="pay" data-i="' + i + '" list="payList" size="9" value="' + esc(l.pay || "") + '"></label>' +
       '<button type="button" class="b red sm" data-del="' + i + '">삭제</button>' +
-      '<div class="nt">' + (l.unsure ? '<span class="warn">금액을 확인해 주세요 </span>' : "") + (l.dup ? '<span class="warn">' + esc(l.dup) + " </span>" : "") + (l.raw ? '<span class="mut">읽은 내용: ' + esc(l.raw) + "</span>" : "") + "</div></div>";
+      '<div class="nt" data-note="' + i + '">' + noteOf(l, i) + "</div></div>";
   }
   function top0() { try { ((DONE && $(".prc")) || $(WIDE ? ".hd" : ".steps") || $(".hd") || root).scrollIntoView({ block: "start" }); } catch (e) {} }
   function sumL(lines) { return lines.reduce(function (a, l) { return a + (+l.amt || +l.amount || 0); }, 0); }
@@ -347,7 +368,7 @@
         return groups.reduce(function (p, G) {
           return p.then(function () {
             var o = opt[G.idx[0]];
-            if (!o) { DRAFT.lines.push({ date: today(), store: "", amt: 0, img: null, unsure: true, dup: "사진을 열 수 없습니다(아이폰 HEIC 라면 휴대폰에서 바로 올려 주세요)" }); return; }
+            if (!o) { DRAFT.lines.push({ date: today(), store: "", amt: 0, img: null, unsure: true, err: "사진을 열 수 없습니다(아이폰 HEIC 라면 휴대폰에서 바로 올려 주세요)" }); return; }
             return Promise.all(G.idx.map(function (k) { return fileHash(files[k]); })).then(function (hs) {
               var hash = hs[0] + (hs.length > 1 ? "_" + hs.slice(1).map(function (h) { return h.slice(0, 12); }).join("_") : "");
               var recs;
@@ -391,7 +412,7 @@
       .then(function () {
         btn.textContent = "청구서 내는 중…";
         return rpc("fin_claim_submit", { p: { own: !!d.own, budget_code: d.code || null, committee: d.comm, dept: d.dept, item: d.item, title: d.title.trim(), bank_account: d.account.trim(), memo: (d.memo || "").trim(),
-          lines: d.lines.map(function (l) { return { date: l.date, store: l.store, amt: +l.amt || 0, img_path: l.img ? paths[l.fileHash || l.hash] : null, img_hash: l.img ? l.hash : null, note: l.raw || "", cat: l.cat || "기타", pay: l.pay || "", memo: l.memo || "" }; }) } });
+          lines: d.lines.map(function (l) { return { date: l.date, store: l.store, amt: +l.amt || 0, img_path: l.img ? paths[l.fileHash || l.hash] : null, img_hash: l.img ? l.hash : null, note: l.raw || "", cat: l.cat || "기타", pay: l.pay || "", memo: dupMemo(l) || l.memo || "" }; }) } });
       })
       .then(function (r) { DONE = { own: !!d.own, no: r.claim_no || "", title: d.title.trim(), total: r.total }; DRAFT = null; return reload(d.own ? "own" : "claim").then(top0); })
       .catch(function (e) { alert("청구서를 내지 못했습니다: " + e.message); btn.disabled = false; btn.textContent = "청구서 상신"; });
@@ -401,11 +422,11 @@
   function feeOf(acct) { return /농협|축협|NH/i.test(acct || "") ? 0 : 500; }   // 교회 통장이 농협: 농협끼리는 0원, 다른 은행은 500원
   function docView(c) {   // c.draft = 아직 상신하지 않은 것
     var row = function (h, v) { return "<tr><th>" + h + "</th><td>" + v + "</td></tr>"; }, own = isOwn(c), none = '<span class="mut">아직 적지 않았습니다</span>';
-    var ev = c.lines.map(function (l) { return '<li>' + (l.img_path ? '<img class="thumb" data-path="' + esc(l.img_path) + '" alt="영수증 사진 크게 보기">' : '<span class="thumb no">증빙<br>없음</span>') + "<div>" + esc(l.store || "상호 없음") + "<small>" + esc(l.rdate || "") + (l.pay ? " · " + esc(l.pay) : "") + "</small></div><b>" + won(l.amount) + "</b>" + (l.note ? '<small class="nt">' + esc(l.note) + "</small>" : "") + "</li>"; }).join("");
+    var ev = c.lines.map(function (l) { return '<li>' + (l.img_path ? '<img class="thumb" data-path="' + esc(l.img_path) + '" alt="영수증 사진 크게 보기">' : '<span class="thumb no">증빙<br>없음</span>') + "<div>" + esc(l.store || "상호 없음") + "<small>" + esc(l.rdate || "") + (l.pay ? " · " + esc(l.pay) : "") + "</small></div><b>" + won(l.amount) + "</b>" + (l.note ? '<small class="nt">' + esc(l.note) + "</small>" : "") + (/^겹침 확인/.test(l.memo || "") ? '<small class="nt warn">' + esc(l.memo) + "</small>" : "") + "</li>"; }).join("");
     return '<div class="doc"><div class="dt"><div><h3>지출청구서</h3><p>' + (c.draft ? "상신하면 문서번호가 붙습니다" : "문서번호 " + esc(c.claim_no) + " · 청구인 " + esc(c.claimant_name)) + "</p></div>" + apprLine(c) + "</div>" +
       '<table class="dl">' + row("예산과목", c.item ? esc(c.dept === c.item ? c.item : c.dept + " -⁠> " + c.item) : none) + row("적요", esc(c.title) || none) + row("지급계좌", esc(c.bank_account) || none) + row("증빙서류", ev ? '<ul class="ev">' + ev + "</ul>" : none) +
       row("청구금액", '<span class="tot">' + won(c.total) + "</span>") + (c.memo ? row("비고", esc(c.memo)) : "") +
-      (c.status === 4 ? row("지급", esc(c.paid_at) + " 이체 · 이체 수수료 " + won(c.fee || 0) + (+c.fee ? '<small class="mut">수수료는 「통장 수수료」 과목으로 따로 기장됩니다</small>' : "")) : "") +
+      (c.status === 4 ? row("지급", esc(c.paid_at) + " 이체 · 이체 수수료 " + won(c.fee || 0) + '<small class="mut">' + (c.fund ? "지급 재원: " + esc(c.fund) + " (적립 통장)" + (+c.fee ? ". 수수료도 이 헌금에서 나갔습니다" : "") : "지급 재원: 일반 재정" + (+c.fee ? ". 수수료는 「통장 수수료」 과목으로 따로 기장됩니다" : "")) + "</small>") : "") +
       (c.draft ? "" : row("처리 기록", c.log.map(function (g) { return '<div class="lg">' + fmtT(g.at) + " " + esc(g.who_name) + " · " + esc(actName(g.act, own)) + (g.memo ? '<br><span class="warn">반려 사유: ' + esc(g.memo) + "</span>" : "") + "</div>"; }).join(""))) + "</table></div>";
   }
   function claimList(list, o) {   // o: { none, act(c) = 처리 단추, flat = 누르면 청구 내역으로 }
@@ -437,7 +458,8 @@
   }
 
   // ───────── 3. 결재함: 재정부 검토 -⁠> 담임목사 결재 -⁠> 지급(이체 수수료) ─────────
-  var FEE = {};
+  function fundLeft(n) { return fundSum().filter(function (f) { return f.name === n; })[0].left; }
+  var FEE = {}, SRC = {};   // SRC = 지급 재원(빈 값 = 일반 재정, 아니면 목적헌금 이름)
   function vApprove() {
     var pick = function (f) { return CLAIMS.filter(f); }, wait = pick(function (c) { return myTurn(c) && c.status < 3; }), pay = pick(function (c) { return myTurn(c) && c.status === 3; }), rest = pick(function (c) { return !myTurn(c); });
     if (!OPEN && (wait[0] || pay[0])) OPEN = (wait[0] || pay[0]).id;
@@ -449,8 +471,8 @@
       if (P.finStaff && c.status === 3) {
         var f = FEE[c.id] == null ? feeOf(c.bank_account) : FEE[c.id], op = function (v, t) { return '<button type="button" data-fee="' + v + '" data-id="' + c.id + '" class="' + (f === v ? "on" : "") + '" aria-pressed="' + (f === v) + '">' + t + "</button>"; };
         return turn("지금은 <b>지급</b> 차례입니다. 은행에서 먼저 이체한 뒤 아래를 적고 「지급 완료」를 누릅니다.") +
-          '<table class="ft pay"><tr><th>이체일</th><td><input type="date" id="pd_' + c.id + '" value="' + today() + '"></td></tr><tr><th>이체 수수료</th><td><div class="op">' + op(0, "수수료 없음") + op(500, "500원") + '<label>다른 금액 <input class="amt" inputmode="numeric" id="fe_' + c.id + '" value="' + (f !== 0 && f !== 500 ? f : "") + '"></label></div><small class="mut">' + (feeOf(c.bank_account) ? "농협이 아닌 계좌라서 500원으로 골라 두었습니다." : "농협 계좌라서 수수료 없음으로 골라 두었습니다.") + " 통장에 찍힌 금액과 다르면 바꿉니다.</small></td></tr>" +
-          '<tr><th>통장 출금액</th><td><b class="tot" id="fo_' + c.id + '">' + won(+c.total + f) + '</b><small class="mut">장부에는 청구금액과 수수료(재정부 -⁠> 통장 수수료)가 따로 기장됩니다</small></td></tr></table>';
+          '<table class="ft pay"><tr><th>지급 재원</th><td><div class="op">' + [""].concat(FUNDS.map(function (x) { return x.name; })).map(function (v) { var o = (SRC[c.id] || "") === v; return '<button type="button" data-src="' + v + '" data-id="' + c.id + '" class="' + (o ? "on" : "") + '" aria-pressed="' + o + '">' + (v || "일반 재정") + "</button>"; }).join("") + '</div><small class="mut">' + (SRC[c.id] ? "적립 통장에서 보냅니다. 지금 남은 돈은 " + won(fundLeft(SRC[c.id])) + "입니다." : "목적헌금으로 쓰는 돈이면 그 헌금을 누릅니다.") + '</small></td></tr><tr><th>이체일</th><td><input type="date" id="pd_' + c.id + '" value="' + today() + '"></td></tr><tr><th>이체 수수료</th><td><div class="op">' + op(0, "수수료 없음") + op(500, "500원") + '<label>다른 금액 <input class="amt" inputmode="numeric" id="fe_' + c.id + '" value="' + (f !== 0 && f !== 500 ? f : "") + '"></label></div><small class="mut">' + (feeOf(c.bank_account) ? "농협이 아닌 계좌라서 500원으로 골라 두었습니다." : "농협 계좌라서 수수료 없음으로 골라 두었습니다.") + " 통장에 찍힌 금액과 다르면 바꿉니다.</small></td></tr>" +
+          '<tr><th>통장 출금액</th><td><b class="tot" id="fo_' + c.id + '">' + won(+c.total + f) + '</b><small class="mut">' + (SRC[c.id] ? "청구금액과 수수료가 모두 " + SRC[c.id] + "에서 나갑니다" : "장부에는 청구금액과 수수료(재정부 -⁠> 통장 수수료)가 따로 기장됩니다") + '</small></td></tr></table>';
       }
       return "";
     };
@@ -465,13 +487,14 @@
     var feeNow = function (id) { var c = CLAIMS.filter(function (x) { return x.id === id; })[0]; return FEE[id] == null ? feeOf(c.bank_account) : FEE[id]; };
     main().oninput = function (e) { if (!/^fe_/.test(e.target.id)) return; var id = +e.target.id.slice(3), v = String(e.target.value).replace(/[^\d]/g, ""), c = CLAIMS.filter(function (x) { return x.id === id; })[0]; FEE[id] = v === "" ? null : +v; $("#fo_" + id).textContent = won(+c.total + feeNow(id)); root.querySelectorAll('[data-fee][data-id="' + id + '"]').forEach(function (b) { b.classList.toggle("on", +b.dataset.fee === feeNow(id)); }); };
     bindList(function (e) {
+      var sb = e.target.closest("[data-src]"); if (sb) { SRC[+sb.dataset.id] = sb.dataset.src; return vApprove(); }
       var fb = e.target.closest("[data-fee]"); if (fb) { FEE[+fb.dataset.id] = +fb.dataset.fee; return vApprove(); }
       var t = e.target.closest("button[data-act]"); if (!t) return;
       var id = +t.dataset.id, a = t.dataset.act;
       var go = function (params) { t.disabled = true; return rpc("fin_claim_act", Object.assign({ p_id: id, p_act: a }, params)).then(function () { return reload("approve"); }).catch(function (er) { alert(er.message); t.disabled = false; }); };
       if (a === "confirm" || a === "approve") signPad(ME.name, function (sig) { go({ p_sig: sig }); });
       else if (a === "reject") { var why = prompt("반려 사유를 적어 주세요 (청구인에게 보입니다)"); if (why && why.trim()) go({ p_memo: why.trim() }); }
-      else if (a === "pay") { var pd = (root.querySelector("#pd_" + id) || {}).value || today(), f = feeNow(id); if (confirm(pd + " 이체, 수수료 " + won(f) + "으로 지급 완료 처리하고 지출 장부에 넣을까요? (연습이라 실제로는 안 들어갑니다)")) go({ p_paid: pd, p_fee: f }); }
+      else if (a === "pay") { var pd = (root.querySelector("#pd_" + id) || {}).value || today(), f = feeNow(id); if (confirm(pd + " " + (SRC[id] || "일반 재정") + "에서 이체, 수수료 " + won(f) + "으로 지급 완료 처리하고 지출 장부에 넣을까요? (연습이라 실제로는 안 들어갑니다)")) go({ p_paid: pd, p_fee: f, p_fund: SRC[id] || "" }); }
     });
   }
 
@@ -586,6 +609,94 @@
     };
   }
 
+  // ───────── 수입(헌금 구분)·월 마감(통장 잔액 대조) (2026-12-29 목사님 「세 가지 넣기」) ─────────
+  // 통장이 둘이다: 일반 재정 통장 | 적립 통장(목적헌금). 목적헌금은 일반 재정과 섞지 않고 들어온 돈·쓴 돈·남은 돈을 따로 센다.
+  // 아래 이름과 금액은 모두 지어낸 예시. 진짜 화면으로 옮길 때 BOOK 을 서버(offerings·fin_closed)에 잇는다.
+  var GEN = ["십일조헌금", "주일헌금", "감사헌금", "선교헌금", "절기헌금", "기타수입"];
+  var FUNDS = [{ name: "차량헌금", carry: 6000000, in: 2400000, out: 0 }, { name: "선교 특별헌금", carry: 800000, in: 1200000, out: 1500000 }, { name: "구제헌금", carry: 300000, in: 600000, out: 450000 }];
+  var BOOK = { inc: [], no: 0, closed: null, rec: {}, log: [], m: null };   // closed = 첫 달부터 몇 달을 마감했나(차례로만 마감)
+  function monOf(d) { return String(d).slice(0, 4) === FY.from.slice(0, 4) ? +String(d).slice(5, 7) - 1 : -1; }
+  function closedN() { if (BOOK.closed == null) BOOK.closed = Math.max(0, monOf(today())); return BOOK.closed; }
+  function lockMsg(d) { var k = monOf(d); return k < 0 ? "올해(" + FY.from.slice(0, 4) + "년) 날짜만 적을 수 있습니다." : k < closedN() ? k + 1 + "월은 마감해서 고칠 수 없습니다. 아직 마감하지 않은 달의 날짜로 적어 주세요." : ""; }
+  function cut12(t) { var W = [8, 7, 8, 9, 8, 8, 7, 8, 9, 9, 9, 10], left = t; return W.map(function (w, i) { var v = i < 11 ? Math.round(t * w / 100 / 1000) * 1000 : left; left -= v; return v; }); }
+  function paidIn(k, fund) { return CLAIMS.filter(function (c) { return c.status === 4 && monOf(c.paid_at) === k && !!c.fund === !!fund; }); }
+  function fundSum() {
+    return FUNDS.map(function (f) {
+      var i = f.in, o = f.out; BOOK.inc.forEach(function (e) { if (e.kind === f.name) i += e.amt; }); CLAIMS.forEach(function (c) { if (c.status === 4 && c.fund === f.name) o += (+c.total || 0) + (+c.fee || 0); });
+      return { name: f.name, carry: f.carry, in: i, out: o, left: f.carry + i - o };
+    });
+  }
+  function ledger() {   // 달마다 두 통장의 장부 잔액. [일반, 적립]
+    var R = reportData(), add = function (l, f) { return l.reduce(function (a, x) { return a + f(x); }, 0); }, inG = cut12(R.base.inc), outG = cut12(R.base.exp), inF = cut12(add(FUNDS, function (f) { return f.in; })), outF = cut12(add(FUNDS, function (f) { return f.out; }));
+    var prev = [R.carry, add(FUNDS, function (f) { return f.carry; })], isF = function (e) { return GEN.indexOf(e.kind) < 0; };
+    return R.fee.months.map(function (m, k) {
+      var ent = function (f) { return add(BOOK.inc.filter(function (e) { return monOf(e.date) === k && isF(e) === f; }), function (e) { return e.amt; }); }, tot = function (c) { return +c.total || 0; }, fee = function (c) { return +c.fee || 0; };
+      var r = { carry: prev, in: [inG[k] + ent(false), inF[k] + ent(true)], out: [outG[k] + add(paidIn(k, false), tot), outF[k] + add(paidIn(k, true), tot)], fee: [m.sum, add(paidIn(k, true), fee)] };
+      prev = r.bal = [0, 1].map(function (i) { return r.carry[i] + r.in[i] - r.out[i] - r.fee[i]; }); return r;
+    });
+  }
+  function yearBank() { if (closedN() < 12) return null; var L = ledger()[11], r = BOOK.rec[11]; return { g: L.bal[0], f: L.bal[1], cash: r ? r.cash[0] + r.cash[1] : 0 }; }   // 차액이 0이어야 마감되므로 장부 잔액 = 통장 + 입금 전 현금
+  // ── 여기까지 셈, 아래는 화면 ──
+  var wn = function (v) { return (v < 0 ? "△" : "") + won(Math.abs(v)).slice(0, -1); }, digits = function (v) { return +String(v == null ? "" : v).replace(/[^\d]/g, "") || 0; }, comma = function (v) { return v ? won(v).slice(0, -1) : ""; };
+  var WHO = ["우리 성도", "외부 성도", "이름 모름"], HOW = ["현금", "통장 입금"], IN = null, INMSG = "";
+  function newIn() { return { date: today(), kind: "", who: WHO[0], name: "", amt: 0, how: HOW[0], memo: "" }; }
+  function inMissing() { var d = IN; return !d.kind ? "헌금 구분을 골라 주세요." : d.who !== WHO[2] && !d.name.trim() ? "낸 분 이름을 적어 주세요. 모르면 「이름 모름」을 누릅니다." : !(d.amt > 0) ? "금액을 적어 주세요." : lockMsg(d.date); }
+  function vIncome() {
+    IN = IN || newIn(); var d = IN, F = fundSum(), un = BOOK.inc.filter(function (e) { return e.who === WHO[2]; }), sum = function (l, k) { return l.reduce(function (a, x) { return a + x[k]; }, 0); };
+    var op = function (k, l) { return l.map(function (v) { return '<button type="button" data-in="' + k + '" data-v="' + v + '" class="' + (d[k] === v ? "on" : "") + '" aria-pressed="' + (d[k] === v) + '">' + v + "</button>"; }).join(""); }, tr = function (h, v) { return "<tr><th>" + h + "</th><td>" + v + "</td></tr>"; };
+    var kpi = function (h, v, u) { return "<div><span>" + h + "</span><b>" + v + "<small>" + u + "</small></b></div>"; }, whoOf = function (e) { return e.who === WHO[2] ? '<span class="st s1">이름 모름</span>' : esc(e.name) + (e.who === WHO[1] ? ' <span class="st s2">외부 성도</span>' : ""); };
+    var gen = sum(BOOK.inc.filter(function (e) { return GEN.indexOf(e.kind) >= 0; }), "amt"), del = function (e) { return lockMsg(e.date) ? '<span class="mut">마감됨</span>' : '<button type="button" class="b red sm" data-undo="' + e.id + '">취소</button>'; };
+    main().innerHTML = '<section class="box kpi k3">' + kpi("일반헌금 등록", wn(gen), "원") + kpi("목적헌금 등록", wn(sum(BOOK.inc, "amt") - gen), "원") + kpi("이름 찾을 입금", un.length, "건") + "</section>" +
+      '<section class="box"><h2>입금 등록<small>헌금과 그 밖의 입금을 적습니다</small></h2><table class="ft pay">' + tr("입금일", '<input type="date" id="in_date" value="' + esc(d.date) + '">') + tr("일반헌금", '<div class="op">' + op("kind", GEN) + '</div><small class="mut">일반 재정으로 들어갑니다</small>') + tr("목적헌금", '<div class="op">' + op("kind", FUNDS.map(function (f) { return f.name; })) + '</div><small class="mut">정한 곳에만 쓰도록 적립 통장에서 따로 셉니다</small>') +
+      tr("낸 분", '<div class="op">' + op("who", WHO) + "</div>" + (d.who === WHO[2] ? '<small class="mut">나중에 누구인지 알면 이름을 넣습니다. 금액은 지금 장부에 들어갑니다</small>' : '<input id="in_name" class="nm" placeholder="' + (d.who === WHO[1] ? "이름과 교회. 예: 홍길동 (예시교회)" : "이름") + '" value="' + esc(d.name) + '">')) +
+      tr("금액", '<input class="amt" inputmode="numeric" id="in_amt" value="' + comma(d.amt) + '"> 원') + tr("받은 방법", '<div class="op">' + op("how", HOW) + "</div>") + tr("비고", '<input id="in_memo" class="nm" placeholder="안 적어도 됩니다" value="' + esc(d.memo) + '">') + '</table><div class="act"><button type="button" class="b line sm" id="inFill">연습용 입금 채우기</button><span class="mut" id="inWhy"></span><span class="sp"></span><button type="button" class="b" id="inAdd">입금 등록</button></div>' + (INMSG ? '<div class="turn">' + INMSG + "</div>" : "") + "</section>" +
+      (un.length ? '<section class="box"><h2>이름을 찾을 입금 ' + un.length + "건<small>" + won(sum(un, "amt")) + "</small></h2>" + un.map(function (e) { return '<div class="ln"><div class="f w"><b>' + esc(e.kind) + " " + won(e.amt) + "</b>" + esc(e.date) + " · " + e.how + (e.memo ? " · " + esc(e.memo) : "") + '</div><label class="f w">낸 분<input id="un_' + e.id + '" placeholder="이름"></label><button type="button" class="b line sm" data-find="' + e.id + '" data-w="0">우리 성도로 넣기</button><button type="button" class="b line sm" data-find="' + e.id + '" data-w="1">외부 성도로 넣기</button></div>'; }).join("") + "</section>" : "") +
+      '<section class="box"><h2>목적헌금 잔액<small>' + EXM + '<span class="nw">단위: 원</span></small></h2><div class="rp-t"><table class="fd"><tr><th>목적헌금</th><th class="num">이월</th><th class="num">들어온 돈</th><th class="num">쓴 돈</th><th class="num">남은 돈</th></tr>' + F.concat([{ name: "합계", carry: sum(F, "carry"), in: sum(F, "in"), out: sum(F, "out"), left: sum(F, "left"), t: 1 }]).map(function (f) { return '<tr class="' + (f.t ? "tot" : "") + '"><td data-c="이월 ' + wn(f.carry) + '">' + f.name + "</td>" + ["carry", "in", "out", "left"].map(function (k) { return '<td class="num">' + (k === "left" ? "<b>" + wn(f[k]) + "</b>" : wn(f[k])) + "</td>"; }).join("") + "</tr>"; }).join("") + '</table></div><div class="pad mut">쓸 때는 결재함에서 지급할 때 「지급 재원」을 그 헌금으로 고릅니다. 남은 돈보다 많이 쓸 수 없습니다.</div></section>' +
+      '<section class="box"><h2>등록한 입금 ' + BOOK.inc.length + "건<small>" + won(sum(BOOK.inc, "amt")) + "</small></h2>" + (!BOOK.inc.length ? '<div class="pad mut">아직 등록한 입금이 없습니다.</div>' : WIDE ? '<table class="lst"><tr><th>입금일</th><th>구분</th><th>낸 분</th><th>받은 방법</th><th class="num">금액(원)</th><th></th></tr>' + BOOK.inc.map(function (e) { return "<tr><td>" + esc(e.date) + "</td><td>" + esc(e.kind) + (e.memo ? "<small>" + esc(e.memo) + "</small>" : "") + "</td><td>" + whoOf(e) + "</td><td>" + e.how + '</td><td class="num"><b>' + wn(e.amt) + '</b></td><td class="num">' + del(e) + "</td></tr>"; }).join("") + "</table>"
+        : BOOK.inc.map(function (e) { return '<div class="cd st0"><div><b>' + esc(e.kind) + "</b><b>" + won(e.amt) + '</b></div><div><span class="mut">' + esc(e.date.slice(5).replace("-", ".")) + " · " + e.how + "</span><span>" + whoOf(e) + "</span></div><div>" + (e.memo ? '<span class="mut">' + esc(e.memo) + "</span>" : "") + del(e) + "</div></div>"; }).join("")) + "</section>";
+    var why = function () { var w = inMissing(); $("#inWhy").textContent = w; $("#inAdd").disabled = !!w; }; why();
+    main().oninput = function (e) { var k = { in_date: "date", in_name: "name", in_amt: "amt", in_memo: "memo" }[e.target.id]; if (!k) return; d[k] = k === "amt" ? digits(e.target.value) : e.target.value; if (k === "amt") e.target.value = comma(d.amt); why(); };
+    main().onclick = function (e) {
+      var b = e.target.closest("button"); if (!b) return; INMSG = "";
+      if (b.dataset.in) { d[b.dataset.in] = b.dataset.v; return vIncome(); }
+      if (b.id === "inFill") { IN = Object.assign(newIn(), BOOK.no % 2 ? { kind: "차량헌금", who: WHO[1], name: "홍길동 (예시교회)", amt: 100000, how: HOW[1] } : { kind: "주일헌금", who: WHO[2], amt: 50000, how: HOW[1], memo: "통장에 「감사」로만 찍힘" }); return vIncome(); }
+      if (b.id === "inAdd") { if (inMissing()) return why(); BOOK.no++; BOOK.inc.unshift(Object.assign({}, d, { id: BOOK.no, name: d.who === WHO[2] ? "" : d.name.trim(), memo: d.memo.trim() })); INMSG = "<b>" + esc(d.kind) + " " + won(d.amt) + "을 등록했습니다.</b> " + (GEN.indexOf(d.kind) < 0 ? "아래 목적헌금 잔액에 더해졌습니다." : "일반 재정 수입에 더해졌습니다."); IN = newIn(); return vIncome(); }
+      if (b.dataset.find) { var x = BOOK.inc.filter(function (y) { return y.id === +b.dataset.find; })[0], nm = $("#un_" + x.id).value.trim(); if (!nm) { alert("낸 분 이름을 적어 주세요."); return; } x.who = WHO[+b.dataset.w]; x.name = nm; return vIncome(); }
+      if (b.dataset.undo && confirm("이 입금을 취소할까요?")) { BOOK.inc = BOOK.inc.filter(function (y) { return y.id !== +b.dataset.undo; }); return vIncome(); }
+    };
+  }
+  // ── 월 마감: 장부 잔액 = 통장 잔액 + 아직 입금하지 않은 현금 이어야 마감된다. 마감한 달은 잠긴다. ──
+  function hint(df) {
+    if (!df) return ""; var a = Math.abs(df);
+    if (df < 0 && a % 500 === 0 && a <= 5000) return "통장이 " + won(a) + " 적습니다. 이체 수수료 " + a / 500 + "건을 빠뜨렸는지 먼저 봅니다.";
+    return df < 0 ? "통장이 " + won(a) + " 적습니다. 장부에 안 적은 출금(자동이체, 수수료)이 있는지, 아직 은행에 넣지 않은 현금이 있는지 봅니다." : "통장이 " + won(a) + " 많습니다. 이자나 이름 모르는 입금이 있으면 「수입」에서 등록합니다.";
+  }
+  function vMonth() {
+    var now = monOf(today()), N = closedN(), k = BOOK.m == null ? Math.min(N, Math.max(0, now)) : BOOK.m, L = ledger()[k], shut = k < N, r = BOOK.rec[k] || (shut ? { bank: L.bal.slice(), cash: [0, 0] } : BOOK.rec[k] = { bank: ["", ""], cash: [0, 0] });
+    var df = function (i) { return r.bank[i] === "" ? null : r.bank[i] + r.cash[i] - L.bal[i]; }, AC = ["일반 재정 통장", "적립 통장"], row = function (h, v, c, sg) { return '<tr class="' + (c || "") + '"><td>' + h + "</td>" + v.map(function (x) { return '<td class="num">' + (typeof x === "number" ? (sg && x ? sg + " " : "") + wn(x) : x) + "</td>"; }).join("") + "</tr>"; };
+    var inp = function (key, h) { return [0, 1].map(function (i) { return shut ? r[key][i] || 0 : '<input class="amt" inputmode="numeric" data-rec="' + key + '" data-i="' + i + '" aria-label="' + AC[i] + " " + h + '" value="' + (r[key][i] === "" || (key === "cash" && !r[key][i]) ? "" : won(r[key][i]).slice(0, -1)) + '">'; }); };
+    var wait = CLAIMS.filter(function (c) { return c.status < 4; }).length, un = BOOK.inc.filter(function (e) { return e.who === WHO[2]; }).length, noev = CLAIMS.filter(function (c) { return c.status === 4 && monOf(c.paid_at) === k && c.lines.some(function (l) { return !l.img_path; }); }).length;
+    var chk = function (n, a, b) { return '<li class="' + (n ? "now" : "done") + '"><b>' + (n ? a.replace("#", n) : b) + "</b></li>"; };
+    main().innerHTML = '<section class="box"><h2>마감할 달<small>' + (N ? N + "월까지 마감했습니다" : "아직 마감한 달이 없습니다") + '</small></h2><div class="pad mo">' + ledger().map(function (_, i) { return '<button type="button" data-m="' + i + '" class="' + (i === k ? "on" : "") + '"' + (i > now ? " disabled" : "") + ">" + (i + 1) + "월<small>" + (i < N ? "마감" : i > now ? "아직" : "진행") + "</small></button>"; }).join("") + "</div></section>" +
+      '<section class="box"><h2>' + (k + 1) + "월 통장 잔액 대조<small>" + EXM + '<span class="nw">단위: 원</span></small></h2><div class="rp-t"><table class="rc"><tr><th>구분</th><th class="num">' + AC[0] + '</th><th class="num">' + AC[1] + "</th></tr>" + row("전월 이월", L.carry) + row("수입", L.in, "", "+") + row("지출", L.out, "", "-") + row("이체 수수료", L.fee, "", "-") + row("장부 잔액", L.bal, "tot") + row("통장 잔액", inp("bank", "잔액")) + row("입금 전 현금", inp("cash", "입금 전 현금")) + '<tr class="sub"><td>차액</td><td class="num" id="df0"></td><td class="num" id="df1"></td></tr></table></div>' + (shut ? "" : '<div class="pad mut">통장 잔액은 그달 마지막 날의 잔액을 적습니다. 헌금을 세었지만 아직 은행에 넣지 않은 돈은 「입금 전 현금」에 적습니다. 적립 통장에는 목적헌금만 들어 있습니다.</div>') + '<div class="turn" id="hint" hidden></div></section>' +
+      '<section class="box"><h2>마감 전에 볼 것</h2><ul class="flow">' + chk(wait, "아직 처리하지 않은 청구서가 #건 있습니다. 이달에 이체했으면 먼저 「지급 완료」를 누릅니다.", "처리하지 않은 청구서가 없습니다") + chk(un, "이름을 찾을 입금이 #건 있습니다. 금액은 맞으니 마감한 뒤에 이름을 넣어도 됩니다.", "이름을 모르는 입금이 없습니다") + chk(noev, "증빙서류 없이 지급한 청구서가 #건 있습니다. 지출결의서를 붙입니다.", "지급한 청구서에 증빙서류가 모두 있습니다") + "</ul>" +
+      '<div class="act">' + (shut ? '<span>' + (k + 1) + "월은 마감했습니다. 이 달의 수입과 지출은 고칠 수 없습니다.</span>" + '<span class="sp"></span>' + (k === N - 1 ? '<button type="button" class="b red" id="reopen">마감 풀기</button>' : "") : '<button type="button" class="b line sm" id="bkFill">연습용 통장 잔액 채우기</button><span class="mut" id="whyC"></span><span class="sp"></span><button type="button" class="b" id="closeM">' + (k + 1) + "월 마감하기</button>") + "</div></section>" +
+      (BOOK.log.length ? '<section class="box"><h2>마감 기록</h2><div class="pad">' + BOOK.log.map(function (g) { return '<div class="lg">' + g + "</div>"; }).join("") + "</div></section>" : "");
+    var why = function () {
+      var D = [df(0), df(1)], H = []; D.forEach(function (v, i) { var c = $("#df" + i); c.innerHTML = v == null ? '<span class="mut">통장 잔액을 적으면 나옵니다</span>' : v ? '<span class="warn">' + wn(v) + "</span>" : "0 (일치)"; if (v) H.push("<b>" + AC[i] + ":</b> " + hint(v)); });
+      $("#hint").hidden = !H.length; $("#hint").innerHTML = H.join("<br>"); if (shut) return;
+      var w = k > N ? N + 1 + "월을 먼저 마감합니다." : D[0] == null || D[1] == null ? "두 통장의 잔액을 적어 주세요." : D[0] || D[1] ? "차액이 0원이 되어야 마감할 수 있습니다." : ""; $("#whyC").textContent = w; $("#closeM").disabled = !!w;
+    }; why();
+    main().oninput = function (e) { var t = e.target; if (!t.dataset.rec) return; var raw = t.value.replace(/[^\d]/g, ""); r[t.dataset.rec][+t.dataset.i] = raw === "" && t.dataset.rec === "bank" ? "" : +raw; t.value = raw === "" ? "" : won(+raw).slice(0, -1); why(); };
+    main().onclick = function (e) {
+      var b = e.target.closest("button"), t = fmtT(new Date().toISOString()); if (!b) return;
+      if (b.dataset.m) { BOOK.m = +b.dataset.m; return vMonth(); }
+      if (b.id === "bkFill") { r.bank = L.bal.slice(); r.cash = [0, 0]; return vMonth(); }
+      if (b.id === "closeM" && confirm(k + 1 + "월을 마감할까요? 마감하면 이 달의 수입과 지출을 고칠 수 없습니다.")) { BOOK.closed = k + 1; BOOK.m = k; BOOK.log.unshift(t + " 담임목사 · " + (k + 1) + "월 마감 (일반 " + wn(L.bal[0]) + "원, 적립 " + wn(L.bal[1]) + "원)"); return vMonth(); }
+      if (b.id === "reopen") { var y = prompt("마감을 푸는 사유를 적어 주세요 (기록에 남습니다)"); if (y && y.trim()) { BOOK.closed = k; BOOK.rec[k] = r; BOOK.log.unshift(t + " 담임목사 · " + (k + 1) + '월 마감 풀기 <span class="warn">사유: ' + esc(y.trim()) + "</span>"); return vMonth(); } }
+    };
+  }
+
   // ───────── 재정 현황·결산 (2026-12-29 목사님: 결산을 문서로 내보내기·이체 수수료 결산·성도 공개용은 만들어만 두고 꺼 둠) ─────────
   // 아래 금액은 모두 지어낸 예시다. 여기서 연습으로 지급한 청구서와 수수료는 그 위에 더해진다.
   function reportData() {
@@ -593,26 +704,30 @@
     ORG.forEach(function (c) { c.depts.forEach(function (d) { d.items.forEach(function (t) { var b = B[i % 12] * 10000; ex.push({ comm: c.name, dept: d.name, item: t, budget: b, actual: Math.round(b * U[i % 7] / 1000) * 1000 }); i++; }); }); });
     var M = [6, 5, 8, 7, 6, 9, 5, 4, 8, 7, 6, 9].map(function (n, k) { return { m: k + 1 + "월", n: n, sum: n * 500 }; }), free = 96, evid = { n: 214, ok: 211, none: 3, noneSum: 45000 }, FEE = ex.filter(function (r) { return r.item === "통장 수수료"; })[0];
     FEE.budget = 50000;
+    FEE.actual = 0; var base = { exp: ex.reduce(function (a, x) { return a + x.actual; }, 0) }, fundFee = 0;   // 월 마감에서 달마다 나눌 예시 합계(연습으로 더한 것은 빼고)
     paid.forEach(function (c) {
+      if (c.fund) { if (+c.fee) fundFee += +c.fee; else free++; return ev(c); }   // 목적헌금으로 쓴 돈은 일반 재정 지출에 넣지 않는다
       var r = ex.filter(function (x) { return x.item === c.item; })[0]; if (r) r.actual += +c.total || 0;
       if (+c.fee) { var m = M[+String(c.paid_at).slice(5, 7) - 1]; m.n++; m.sum += +c.fee; } else free++;
-      evid.n++; if (c.lines.every(function (l) { return l.img_path; })) evid.ok++; else { evid.none++; evid.noneSum += c.lines.reduce(function (a, l) { return a + (l.img_path ? 0 : +l.amount || 0); }, 0); }
+      ev(c);
     });
+    function ev(c) { evid.n++; if (c.lines.every(function (l) { return l.img_path; })) evid.ok++; else { evid.none++; evid.noneSum += c.lines.reduce(function (a, l) { return a + (l.img_path ? 0 : +l.amount || 0); }, 0); } }
     FEE.actual = M.reduce(function (a, m) { return a + m.sum; }, 0);
     var XB = ex.reduce(function (a, x) { return a + x.budget; }, 0), left = XB;   // 예시 예산은 수입과 지출이 같게
     var inc = [["십일조헌금", .47, 1.02], ["주일헌금", .15, .97], ["감사헌금", .19, 1.07], ["선교헌금", .08, .96], ["절기헌금", .09, 1.06], ["기타수입", 0, .87]].map(function (x, k) { var b = k < 5 ? Math.round(XB * x[1] / 100000) * 100000 : left; left -= b; return { name: x[0], budget: b, actual: Math.round(b * x[2] / 1000) * 1000 }; });
-    var s = function (l) { return l.reduce(function (a, x) { return a + x.actual; }, 0); }, carry = 5000000;
-    return { church: "노진교회", title: FY.label + (/도$/.test(FY.label) ? "" : "도") + " 결산서", period: FY.from.replace(/-/g, ".") + " ~ " + FY.to.replace(/-/g, "."), asof: today().replace(/-/g, "."), sample: true, carry: carry, bank: carry + s(inc) - s(ex), income: inc, expense: ex, fee: { months: M, free: free }, evid: evid };
+    base.inc = inc.reduce(function (a, x) { return a + x.actual; }, 0); BOOK.inc.forEach(function (e) { var r = inc.filter(function (x) { return x.name === e.kind; })[0]; if (r) r.actual += e.amt; });
+    return { church: "노진교회", title: FY.label + (/도$/.test(FY.label) ? "" : "도") + " 결산서", period: FY.from.replace(/-/g, ".") + " ~ " + FY.to.replace(/-/g, "."), asof: today().replace(/-/g, "."), sample: true, carry: 5000000, bank: null, base: base, funds: fundSum(), income: inc, expense: ex, fee: { months: M, free: free, fund: fundFee }, evid: evid };
   }
+  function fullReport() { var R = reportData(), y = yearBank(); if (y) { R.bank = y.g; R.fundBank = y.f; R.cash = y.cash; } return R; }
   var EXM = '<span class="ex">예시 숫자입니다</span>', OPENV = false, frJob = null;
-  function needReport() { return window.FINR ? Promise.resolve() : frJob = frJob || new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "js/fin-report.js?v=20261229a"; s.onload = ok; s.onerror = function () { frJob = null; no(new Error("결산 화면을 불러오지 못했습니다. 인터넷을 확인해 주세요.")); }; document.head.appendChild(s); }); }
-  function withReport(tab, f) { main().innerHTML = '<div class="box pad mut">불러오는 중입니다.</div>'; needReport().then(function () { if (TAB === tab) f(window.FINR, reportData()); }).catch(function (e) { if (TAB === tab) main().innerHTML = '<div class="box pad warn">' + esc(e.message) + "</div>"; }); }
+  function needReport() { return window.FINR ? Promise.resolve() : frJob = frJob || new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "js/fin-report.js?v=20261229b"; s.onload = ok; s.onerror = function () { frJob = null; no(new Error("결산 화면을 불러오지 못했습니다. 인터넷을 확인해 주세요.")); }; document.head.appendChild(s); }); }
+  function withReport(tab, f) { main().innerHTML = '<div class="box pad mut">불러오는 중입니다.</div>'; needReport().then(function () { if (TAB === tab) f(window.FINR, fullReport()); }).catch(function (e) { if (TAB === tab) main().innerHTML = '<div class="box pad warn">' + esc(e.message) + "</div>"; }); }
   function vHome() {
     withReport("home", function (F, R) {
       var c = F.calc(R), wait = CLAIMS.filter(function (x) { return x.status < 4; }).length;
       main().innerHTML = '<section class="box kpi"><div><span>결재·지급 대기</span><b>' + wait + "<small>건</small></b></div><div><span>수입총액</span><b>" + F.n(c.inA) + "<small>원</small></b></div><div><span>지출총액</span><b>" + F.n(c.exA) + "<small>원</small></b></div><div><span>예산 집행률</span><b>" + F.pct(c.exA, c.exB) + "</b></div></section>" +
         '<section class="box"><h2>최근 지출 청구<small>연습으로 상신한 청구서</small></h2>' + claimList(CLAIMS.slice(0, 5), { flat: true, none: "아직 상신한 청구서가 없습니다." }) + "</section>" +
-        '<section class="box"><h2>위원회별 예산 집행<small>' + EXM + "단위: 원</small></h2>" + '<div class="rp-t hm"><table><tr><th>위원회</th><th class="num">예산액</th><th class="num">집행액</th><th class="num">예산 잔액</th><th>집행률</th></tr>' +
+        '<section class="box"><h2>위원회별 예산 집행<small>' + EXM + '<span class="nw">단위: 원</span>' + "</small></h2>" + '<div class="rp-t hm"><table><tr><th>위원회</th><th class="num">예산액</th><th class="num">집행액</th><th class="num">예산 잔액</th><th>집행률</th></tr>' +
         c.comm.concat([{ name: "합계", b: c.exB, a: c.exA, t: 1 }]).map(function (g) { var p = g.b ? g.a / g.b * 100 : 0; return '<tr class="' + (g.t ? "tot" : "") + '"><td>' + esc(g.name) + '</td><td class="num">' + F.n(g.b) + '</td><td class="num">' + F.n(g.a) + '</td><td class="num">' + F.neg(g.b - g.a) + '</td><td class="nw"><span class="bar"><i style="width:' + Math.min(100, p) + '%"' + (p > 100 ? ' class="over"' : "") + "></i></span>" + F.pct(g.a, g.b) + "</td></tr>"; }).join("") + "</table></div></section>";
       bindList();
     });
@@ -622,9 +737,10 @@
       var b = function (k, t) { return '<button class="b line" data-x="' + k + '">' + t + "</button>"; };
       main().innerHTML = '<section class="box"><h2>결산서 내보내기<small>' + EXM + '</small></h2><div class="pad">화면에 보이는 결산서가 그대로 문서가 됩니다. 한글과 워드는 서류철용, 파워포인트는 보고용입니다.<div class="row">' + b("hwpx", "한글 파일") + b("docx", "워드 파일") + b("pptx", "파워포인트") + '</div><div class="mut" id="xmsg"></div></div></section>' +
         '<section class="box"><h2>성도 공개용 재정 보고<small>지금은 닫혀 있습니다</small></h2><div class="pad">목사님만 보시는 미리보기입니다. 헌금 합계와 위원회별 지출까지만 나옵니다. 이름, 예산과목, 계좌, 영수증은 나오지 않습니다.<div class="row">' + b("view", OPENV ? "결산서 전체 보기" : "공개용으로 보기") + (OPENV ? b("ohwpx", "공개용 한글 파일") : "") + '<button class="b" disabled>성도에게 공개하기</button><span class="mut">나중에 여시기로 하면 켜집니다</span></div></div></section>' +
-        '<section class="box rp"><p class="mut side">표는 옆으로 밀어서 봅니다</p>' + F.html(OPENV ? F.openBlocks(R) : F.blocks(R)) + "</section>";
+        (R.bank == null ? '<div class="box turn">12월까지 마감하면 결산서의 통장 잔액이 채워집니다. 지금은 「확인 전」으로 나옵니다. <button type="button" class="lk go1" data-x="month">월 마감으로 가기</button></div>' : "") + '<section class="box rp"><p class="mut side">표는 옆으로 밀어서 봅니다</p>' + F.html(OPENV ? F.openBlocks(R) : F.blocks(R)) + "</section>";
       main().onclick = function (e) {
         var t = e.target.closest("[data-x]"); if (!t) return; var k = t.dataset.x;
+        if (k === "month") { TAB = "month"; return render(); }
         if (k === "view") { OPENV = !OPENV; return vClose(); }
         t.disabled = true; $("#xmsg").textContent = "문서를 만드는 중입니다.";
         F.save(k.replace(/^o/, ""), R, k[0] === "o").then(function () { $("#xmsg").textContent = "문서를 내려받았습니다. 「내려받기」 폴더에서 여시면 됩니다."; }, function (er) { $("#xmsg").textContent = er.message; }).then(function () { t.disabled = false; });
@@ -647,10 +763,17 @@
   rpc = function (fn, a) {
     if (fn === "my_perms") return Promise.resolve({ canClaims: true, finStaff: GQ !== "claim" && MODE !== "위원장", isOwner: !GQ && MODE !== "위원장" });
     if (fn === "fin_my_name") return Promise.resolve(GQ ? (GQ === "fin" ? "재정부" : "홍길동") : "연습");
+    if (fn === "fin_dup_check") {   // 서버 규칙과 같게: 반려된 것은 빼고, 같은 사진이면 막고 같은 날짜·금액이면 알린다
+      return Promise.resolve(a.p_lines.map(function (e, i) {
+        var hit = null; PR.claims.forEach(function (c) { if (c.status !== 9) c.fin_claim_lines.forEach(function (l) { if (e.hash && l.img_hash === e.hash) hit = { i: i, hard: true, msg: "이미 청구한 영수증 사진입니다 (" + c.claim_no + " " + c.claimant_name + ")." }; else if (!hit && e.amt > 0 && l.amount === e.amt && l.rdate === e.date) hit = { i: i, msg: "날짜와 금액이 같은 영수증을 이미 청구했습니다 (" + c.claim_no + " " + c.claimant_name + ")." }; }); });
+        return hit;
+      }).filter(Boolean));
+    }
     if (fn === "fin_claim_submit") {
+      if (PR.claims.some(function (c) { return c.status !== 9 && c.fin_claim_lines.some(function (l) { return l.img_hash && a.p.lines.some(function (x) { return x.img_hash === l.img_hash; }); }); })) return Promise.reject(new Error("이미 청구한 영수증 사진이 들어 있습니다."));
       var p = a.p, id = ++PR.id, tot = p.lines.reduce(function (s, l) { return s + l.amt; }, 0), no = (GQ ? "C-2026-" : "연습-") + String(id).padStart(4, "0");
       PR.claims.unshift({ id: id, own: !!p.own, claim_no: no, claimant: "me", claimant_name: GQ ? "홍길동" : p.own ? "담임목사" : "연습", budget_code: null, dept: p.committee + (p.dept ? " -⁠> " + p.dept : ""), item: p.item, title: p.title, bank_account: p.bank_account, memo: p.memo, total: tot, status: 1, created_at: prNow(),
-        fin_claim_lines: p.lines.map(function (l, i) { return { id: i + 1, rdate: l.date, store: l.store, amount: l.amt, img_path: l.img_path, note: l.note, cat: l.cat, pay: l.pay, memo: l.memo }; }),
+        fin_claim_lines: p.lines.map(function (l, i) { return { id: i + 1, rdate: l.date, store: l.store, amount: l.amt, img_path: l.img_path, img_hash: l.img_hash, note: l.note, cat: l.cat, pay: l.pay, memo: l.memo }; }),
         fin_claim_log: [{ id: 1, at: prNow(), who_name: GQ ? "홍길동" : p.own ? "담임목사" : "연습", act: "제출" }] });
       var res = { ok: true, id: id, claim_no: no, total: tot };
       if (PC && PC.local) PC.done++;
@@ -660,7 +783,12 @@
     if (fn === "fin_claim_act") {
       var c = find(a.p_id), N = { confirm: [2, "재정부 확인"], approve: [3, "최종 결재"], pay: [4, "지급 완료"], reject: [9, "반려"] }[a.p_act];
       if (a.p_act === "confirm" && c.own) N = [3, "재정부 확인"];   // 담임목사 본인 청구 = 재정부장 전결
-      c.status = N[0]; if (a.p_act === "pay") { c.paid_at = a.p_paid; c.fee = +a.p_fee || 0; }
+      if (a.p_act === "pay") {
+        var lk = lockMsg(a.p_paid); if (lk) return Promise.reject(new Error(lk));
+        if (a.p_fund && fundLeft(a.p_fund) < c.total + (+a.p_fee || 0)) return Promise.reject(new Error(a.p_fund + "에 남은 돈이 " + won(fundLeft(a.p_fund)) + "이라 모자랍니다."));
+        c.paid_at = a.p_paid; c.fee = +a.p_fee || 0; c.fund = a.p_fund || "";
+      }
+      c.status = N[0];
       c.fin_claim_log.push({ id: c.fin_claim_log.length + 1, at: prNow(), who_name: a.who || (GQ ? "재정부" : { confirm: c.own ? "재정부장" : "재정부", approve: "담임목사", pay: "재정부", reject: "재정부" }[a.p_act]), act: N[1], sig: a.p_sig, memo: a.p_memo });
       return Promise.resolve({ ok: true });
     }
@@ -671,11 +799,11 @@
   fillThumbs = function () { root.querySelectorAll("img[data-path]").forEach(function (i) { i.src = i.dataset.path; i.onclick = function () { zoom(i.src); }; }); };
   var doc0 = claimDocHTML;
   claimDocHTML = function (c) { var u = {}; c.lines.forEach(function (l) { if (l.img_path) u[l.img_path] = l.img_path; }); return doc0(c, u).replace('<h1>지출 청구서', '<h1>[연습] 지출 청구서'); };
-  function sampleReceipt() {
+  function sampleReceipt(dt) {   // 날짜를 하루씩 달리해야 겹치는 영수증으로 걸리지 않는다
     var c = document.createElement("canvas"), g = c.getContext("2d"); c.width = 360; c.height = 460;
     g.fillStyle = "#fff"; g.fillRect(0, 0, 360, 460); g.fillStyle = "#222"; g.textAlign = "center"; g.font = "bold 26px sans-serif"; g.fillText("연습용 영수증", 180, 50);
     g.font = "20px sans-serif"; g.fillText("(진짜 영수증이 아닙니다)", 180, 84); g.textAlign = "left";
-    [GQ ? "한마음 마트" : "연습 마트", today(), "귤 1상자        20,000", "과자            15,000", "합계            35,000"].forEach(function (t, i) { g.fillText(t, 36, 150 + i * 52); });
+    [GQ ? "한마음 마트" : "연습 마트", dt || today(), "귤 1상자        20,000", "과자            15,000", "합계            35,000"].forEach(function (t, i) { g.fillText(t, 36, 150 + i * 52); });
     return c.toDataURL("image/jpeg", .85);
   }
   function countBar() {   // 「5번 중 2번」 + 다섯 번을 채우면 활성화 단추
@@ -706,7 +834,12 @@
     }
     if (easy() && $("#s3")) {
       $("#drop").insertAdjacentHTML("afterend", '<div class="row"><button type="button" class="b line sm" id="prRcp">연습용 영수증 넣기</button><span class="mut">사진이 없으면 눌러 보세요</span></div>');
-      $("#prRcp").onclick = function () { DRAFT.lines.push({ date: today(), store: "연습 마트", amt: 35000, img: sampleReceipt(), hash: "s" + Date.now(), cat: "기타", pay: "현금", raw: "귤 1상자, 과자 (홈페이지에서는 사진을 읽어 이렇게 채웁니다)" }); vClaim(); };
+      $("#prRcp").onclick = function () { var q = PR.claims.length + DRAFT.lines.length, dt = new Date(); dt.setDate(dt.getDate() - q); dt = dt.getFullYear() + "-" + pad(dt.getMonth() + 1) + "-" + pad(dt.getDate()); DRAFT.lines.push({ date: dt, store: "연습 마트", amt: 35000, img: sampleReceipt(dt), hash: "s" + Date.now() + q, cat: "기타", pay: "현금", raw: "귤 1상자, 과자 (홈페이지에서는 사진을 읽어 이렇게 채웁니다)" }); vClaim(); };
+      var old = PR.claims.filter(function (c) { return c.status !== 9 && c.fin_claim_lines[0].img_hash; })[0];
+      if (old) {   // 두 번 막기가 어떻게 되는지 눌러 볼 수 있게
+        $("#prRcp").insertAdjacentHTML("afterend", '<button type="button" class="b line sm" id="prDup">이미 낸 영수증 넣어 보기</button>');
+        $("#prDup").onclick = function () { var l = old.fin_claim_lines[0]; DRAFT.lines.push({ date: l.rdate, store: l.store, amt: l.amount, img: l.img_path, hash: l.img_hash, cat: "기타", pay: l.pay, raw: "" }); vClaim(); };
+      }
     }
   };
   if (GQ) {

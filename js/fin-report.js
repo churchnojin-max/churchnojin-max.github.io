@@ -3,8 +3,9 @@
  * 바깥 서버를 쓰지 않는다(압축만 js/jszip.min.js). 문서는 보는 분의 기기에서 바로 만들어진다.
  *
  * R = { church, title, period, asof, sample(예시면 true), carry(전기이월금), bank(통장 잔액, 모르면 null),
+ *       fundBank(적립 통장 잔액), cash(통장 잔액에 넣어 센 입금 전 현금), funds:[{name,carry,in,out}](목적헌금, 일반 재정과 따로),
  *       income:[{name,budget,actual}], expense:[{comm,dept,item,budget,actual}],
- *       fee:{months:[{m,n,sum}], free(수수료 없는 이체 건수)}, evid:{n, ok, none(증빙 없는 건수), noneSum} } */
+ *       fee:{months:[{m,n,sum}], free(수수료 없는 이체 건수), fund(목적헌금에서 나간 수수료)}, evid:{n, ok, none(증빙 없는 건수), noneSum} } */
 (function () {
   "use strict";
   var G = "1A3A2F", GOLD = "A07A36", MINT = "E9F1ED", SOFT = "F4F6F5", LINE = "9AA8A1", SUB = "56625D", INK = "1D2723", FONT = "Noto Sans KR";
@@ -18,7 +19,8 @@
     var c = { inB: sum(R.income, "budget"), inA: sum(R.income, "actual"), exB: sum(R.expense, "budget"), exA: sum(R.expense, "actual"), comm: groups(R.expense, "comm") };
     c.comm.forEach(function (g) { g.b = sum(g.rows, "budget"); g.a = sum(g.rows, "actual"); });
     c.next = (+R.carry || 0) + c.inA - c.exA; c.feeN = sum(R.fee.months, "n"); c.feeS = sum(R.fee.months, "sum");
-    c.diff = R.bank == null ? null : R.bank - c.next; return c;
+    c.diff = R.bank == null ? null : R.bank - c.next;
+    var F = R.funds || []; c.fc = sum(F, "carry"); c.fi = sum(F, "in"); c.fo = sum(F, "out"); c.fl = c.fc + c.fi - c.fo; c.fdiff = R.fundBank == null ? null : R.fundBank - c.fl; return c;
   }
   var row = function (cells, k) { return { c: cells, k: k || "" }; };
 
@@ -39,7 +41,12 @@
     for (var i = 0; i < h; i++) rows.push(row(cell(M[i]).concat(cell(M[h + i]))));
     return T([[14, "l"], [16, "r"], [20, "r"], [14, "l"], [16, "r"], [20, "r"]], ["월", "이체 건수", "수수료(원)", "월", "이체 건수", "수수료(원)"], rows.concat([row(["", "", "", "합계", n(c.feeN), n(c.feeS)], "tot")]));
   }
-  function tBank(R, c) { return T([[60, "l"], [40, "r"]], ["구분", "금액(원)"], [row(["장부 잔액 (차기이월금)", neg(c.next)]), row(["통장 잔액", R.bank == null ? "확인 전" : n(R.bank)]), row([c.diff == null ? "차액" : c.diff ? "차액 (원인을 적어야 합니다)" : "차액 (일치)", c.diff == null ? "-" : neg(c.diff)], "tot")]); }
+  function tBank(R, c) {
+    var bk = function (v) { return v == null ? "확인 전" : n(v); }, df = function (v) { return v == null ? "-" : v ? neg(v) : "0"; }, both = R.bank == null || R.fundBank == null, rows = [row(["일반 재정 통장", neg(c.next), bk(R.bank), df(c.diff)])];
+    if (R.funds && R.funds.length) rows.push(row(["적립 통장", neg(c.fl), bk(R.fundBank), df(c.fdiff)]), row(["합계", neg(c.next + c.fl), both ? "확인 전" : n(R.bank + R.fundBank), both ? "-" : df(c.diff + c.fdiff)], "tot"));
+    return T([[31, "l"], [24, "r"], [24, "r"], [21, "r"]], ["통장", "장부 잔액", "통장 잔액", "차액"], rows);
+  }
+  function tFunds(R, c) { return T([[28, "l"], [18, "r"], [18, "r"], [18, "r"], [18, "r"]], ["목적헌금", "전기이월", "수입", "지출", "차기이월"], R.funds.map(function (f) { return row([f.name, n(f.carry), n(f.in), n(f.out), neg(f.carry + f.in - f.out)]); }).concat([row(["합계", n(c.fc), n(c.fi), n(c.fo), neg(c.fl)], "tot")])); }
   function tEvid(R) { return T([[60, "l"], [40, "r"]], ["구분", "내용"], [row(["지출 건수", n(R.evid.n) + "건"]), row(["영수증 등 증빙서류를 갖춘 건", n(R.evid.ok) + "건"]), row(["증빙서류가 없는 건", n(R.evid.none) + "건 · " + n(R.evid.noneSum) + "원"], R.evid.none ? "sub" : "")]); }
   function blocks(R) {
     var c = calc(R);
@@ -48,10 +55,11 @@
       { k: "h", t: "2. 수입 결산" }, tIncome(R, c),
       { k: "h", t: "3. 지출 결산 (위원회별)" }, tComm(c),
       { k: "h", t: "4. 지출 결산 (예산과목별)", pb: 1 }, tItems(c),
-      { k: "h", t: "5. 이체 수수료 결산", pb: 1 }, { k: "p", t: "농협이 아닌 은행으로 보낼 때 드는 수수료입니다. 지출 결산의 「통장 수수료」 과목에 들어 있습니다. 수수료 없이 보낸 이체는 " + n(R.fee.free) + "건입니다." }, tFee(R, c),
-      { k: "h", t: "6. 잔액 대조" }, tBank(R, c),
-      { k: "h", t: "7. 증빙서류 현황" }, tEvid(R),
-      { k: "h", t: "8. 감사 의견과 확인" }, { k: "p", t: "감사 의견:" }, { k: "p", t: " " }, { k: "p", t: "위와 같이 결산하였음을 확인합니다." }, { k: "sign", who: ["회계", "재정부장", "감사", "담임목사"] }];
+      { k: "h", t: "5. 목적헌금 결산", pb: 1 }, { k: "p", t: "쓸 곳이 정해진 헌금입니다. 적립 통장에서 따로 관리하며, 위의 일반 재정 수입과 지출에는 들어 있지 않습니다." }, tFunds(R, c),
+      { k: "h", t: "6. 이체 수수료 결산" }, { k: "p", t: "농협이 아닌 은행으로 보낼 때 드는 수수료입니다. 지출 결산의 「통장 수수료」 과목에 들어 있습니다. 수수료 없이 보낸 이체는 " + n(R.fee.free) + "건입니다." + (R.fee.fund ? " 목적헌금에서 나간 수수료 " + n(R.fee.fund) + "원은 그 헌금의 지출에 들어 있습니다." : "") }, tFee(R, c),
+      { k: "h", t: "7. 통장 잔액 대조" }, { k: "p", t: R.cash ? "통장 잔액에는 아직 은행에 넣지 않은 현금 " + n(R.cash) + "원이 들어 있습니다." : "차액이 0원이면 장부와 통장이 맞는 것입니다." }, tBank(R, c),
+      { k: "h", t: "8. 증빙서류 현황" }, tEvid(R),
+      { k: "h", t: "9. 감사 의견과 확인" }, { k: "p", t: "감사 의견:" }, { k: "p", t: " " }, { k: "p", t: "위와 같이 결산하였음을 확인합니다." }, { k: "sign", who: ["회계", "재정부장", "감사", "담임목사"] }];
   }
   // 성도 공개용: 합계와 위원회별까지만. 이름·예산과목·계좌·증빙은 넣지 않는다.
   function openBlocks(R) {
@@ -163,8 +171,9 @@
     // 예산과목별: 위원회가 갈라지지 않게, 한 장에 열한 줄까지
     var all = tItems(c), chunk = [], cur = [], g = []; all.rows.forEach(function (r) { g.push(r); if (r.k) { if (cur.length + g.length > 11 && cur.length) { chunk.push(cur); cur = []; } while (g.length > 11) chunk.push(g.splice(0, 11)); cur = cur.concat(g); g = []; } }); if (cur.length) chunk.push(cur);
     chunk.forEach(function (rows, i) { page("지출 결산: 예산과목별 (" + (i + 1) + "/" + chunk.length + ")", function () { return tbl(T(all.cols, all.head, rows), 56, 104, 848, 31, 14); }); });
+    page("목적헌금 결산", function () { return box(56, 92, 848, 26, par("쓸 곳이 정해진 헌금은 적립 통장에서 따로 관리합니다. 일반 재정 수입과 지출에는 들어 있지 않습니다.", 16, 0, SUB)) + tbl(tFunds(R, c), 56, 130, 848, 42, 17); });
     page("이체 수수료 결산", function () { return box(56, 92, 848, 26, par("수수료 없이 보낸 이체 " + n(R.fee.free) + "건 · 수수료를 낸 이체 " + n(c.feeN) + "건 " + n(c.feeS) + "원", 16, 0, SUB)) + tbl(tFee(R, c), 56, 130, 848, 42, 16); });
-    page("잔액 대조와 증빙서류", function () { return tbl(tBank(R, c), 56, 112, 414, 42, 15) + tbl(tEvid(R), 490, 112, 414, 42, 15) + box(56, 320, 848, 30, par("위와 같이 결산하였음을 보고합니다.", 18, 1, G)) + tbl(T([[25, "c"], [25, "c"], [25, "c"], [25, "c"]], ["회계", "재정부장", "감사", "담임목사"], [row(["", "", "", ""])]), 56, 362, 848, 46, 15); });
+    page("잔액 대조와 증빙서류", function () { return tbl(tBank(R, c), 56, 112, 470, 42, 14) + tbl(tEvid(R), 546, 112, 358, 42, 14) + box(56, 320, 848, 30, par("위와 같이 결산하였음을 보고합니다.", 18, 1, G)) + tbl(T([[25, "c"], [25, "c"], [25, "c"], [25, "c"]], ["회계", "재정부장", "감사", "담임목사"], [row(["", "", "", ""])]), 56, 362, 848, 46, 15); });
     var slide = function (pg, i) { sid = 1; var b = pg[1](); if (pg[0]) b = box(56, 34, 640, 44, par(pg[0], 28, 1, G), "", "ctr", true) + box(700, 40, 204, 32, par(tag, 14, 0, GOLD, "r")) + box(56, 82, 848, 2, "", G) + b + box(56, 506, 848, 20, par(String(i + 1), 12, 0, SUB, "r")); return XML + "<p:sld" + NS + '><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>' + b + "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>"; };
     var RL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/", rel = function (l) { return XML + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + l.map(function (r) { return '<Relationship Id="' + r[0] + '" Type="' + RL + r[1] + '" Target="' + r[2] + '"/>'; }).join("") + "</Relationships>"; }, CT = "application/vnd.openxmlformats-officedocument.";
     var tree = '<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="제목"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr><p:spPr><a:xfrm><a:off x="711200" y="431800"/><a:ext cx="10769600" cy="558800"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="ko-KR"/><a:t>제목</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld>';
