@@ -261,14 +261,10 @@
       welcomePop.innerHTML = `<div class="modal-backdrop" data-wp="close"></div>
         <div class="modal-box modal-box-auth" role="dialog" aria-modal="true" aria-labelledby="wpTitle">
           <button class="modal-close" data-wp="close" aria-label="닫기">&times;</button>
-          <div class="auth-head">
-            <img src="images/icon-192.png?v=20260926icon2" alt="" class="auth-logo" />
-            <h3 id="wpTitle">환영합니다</h3>
-          </div>
-          <p class="wp-text">홈페이지를 원활하게 이용하시기 위해서는<br />가입 절차가 필요합니다.</p>
-          <p class="wp-text wp-strong">${church} 성도님들께서는<br />회원가입 후 이용해 주세요.</p>
-          <button type="button" class="btn btn-solid wp-join" data-wp="join">가입하기</button>
-          <button type="button" class="btn btn-line wp-later" data-wp="close">먼저 둘러볼게요</button>
+          <div class="auth-head"><h3 id="wpTitle">환영합니다</h3></div>
+          <p class="wp-text">${church} 성도님은<br />가입 후 이용해 주세요</p>
+          <div class="wp-btns"><button type="button" class="btn btn-solid" data-wp="join">가입하기</button>
+          <button type="button" class="btn btn-line wp-later" data-wp="close">먼저 둘러볼게요</button></div>
           <p class="wp-login">이미 가입하셨나요? <button type="button" data-wp="login">로그인</button></p>
         </div>`;
       document.body.appendChild(welcomePop);

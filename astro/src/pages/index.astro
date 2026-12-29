@@ -1,11 +1,8 @@
 ---
-// 첫 화면 새 판. id·class 는 js/main.js·hero-walk.js·live-badge.js 가 채우는 자리라 그대로 둔다.
+// 첫 화면 새 판. id·class 는 js/main.js·live-badge.js 가 채우는 자리라 그대로 둔다.
 import Base from '../layouts/Base.astro';
 import Visit from '../components/Visit.astro';
-import { getImage, Picture } from 'astro:assets';
-import heroBg from '../../../images/hero-bg-wilderness.jpg';
-import pairDown from '../assets/hero-pair-down@2x.png';
-import pairUp from '../assets/hero-pair-up@2x.png';
+import { Picture } from 'astro:assets';
 import qWorship from '../../../images/quick/quick-worship.webp';
 import qAbout from '../../../images/quick/quick-about.webp';
 import qYoutube from '../../../images/quick/quick-youtube.webp';
@@ -14,19 +11,6 @@ import qSong from '../../../images/quick/quick-song.webp';
 import qCommittee from '../../../images/quick/quick-committee.webp';
 import { CHURCH, FIRST_VISIT } from '../data/church.js';
 
-const bgL = await getImage({ src: heroBg, width: 1920, format: 'avif', quality: 42 });
-const bgS = await getImage({ src: heroBg, width: 900, format: 'avif', quality: 55 });
-const bgLw = await getImage({ src: heroBg, width: 1920, format: 'webp', quality: 72 });
-const bgSw = await getImage({ src: heroBg, width: 900, format: 'webp', quality: 68 });
-// 배경 그림은 화면 크기에 맞는 것을 고르게 한다(큰 화면 1920px, 휴대폰 900px · avif 를 먼저, 안 되면 webp)
-const grad = 'linear-gradient(180deg, rgba(8,10,20,.34) 0%, rgba(8,10,20,.06) 26%, rgba(8,10,20,0) 60%, rgba(8,10,20,.16) 100%)';
-const set = (a, w) => `image-set(url("${a.src}") type("image/avif"), url("${w.src}") type("image/webp"))`;
-const heroCss = `body.nj .hero.hero-full{background:${grad},url("${bgLw.src}") center 45%/cover no-repeat;background:${grad},${set(bgL, bgLw)} center 45%/cover no-repeat}` +
-  `@media (max-width:900px){body.nj .hero.hero-full{background:${grad},url("${bgSw.src}") center 45%/cover no-repeat;background:${grad},${set(bgS, bgSw)} center 45%/cover no-repeat}}`;
-const pd = await getImage({ src: pairDown, format: 'webp', width: 814, quality: 82 });
-const pu = await getImage({ src: pairUp, format: 'webp', width: 814, quality: 82 });
-const pdS = await getImage({ src: pairDown, format: 'webp', width: 407, quality: 82 });
-const puS = await getImage({ src: pairUp, format: 'webp', width: 407, quality: 82 });
 
 const quick = [
   { href: 'welcome.html#worship', cls: 'ax-q-worship', img: qWorship, top: '예배', title: '예배 안내', desc: '예배 시간과 장소를 알려 드립니다' },
@@ -38,18 +22,28 @@ const quick = [
 ];
 // 첫 화면에 쓰는 것만(상담창·게시판·소식 묶음은 다른 화면 것이라 뺌, 2026-12-16)
 const scripts = [
-  'js/church.js?v=20261009wl', 'js/brand.js?v=1', 'js/config.js?v=20261120lib', 'js/bulletins.js?v=20261005member',
-  'js/layout.js?v=20261220snap', 'js/bulletin-render.js?v=20260709nojin', 'js/main.js?v=20261126word',
-  'js/hero-walk.js?v=20261121pair', 'js/live-status.js?v=20261004b',
-  'js/live-badge.js?v=20261010only',
-  'js/yearend-popup.js?v=20261220side',   // 연말·새해 일정 팝업(특새 때 다른 팝업으로 바꿈)
+  'js/church.js?v=20261009wl',
+  'js/brand.js?v=1',
+  'js/config.js?v=20261120lib',
+  'js/bulletins.js?v=20261005member',
+  'js/layout.js?v=20261229sky',
+  'js/bulletin-render.js?v=20260709nojin',
+  'js/main.js?v=20261126word',
+  'js/live-status.js?v=20261224',
+  'js/live-badge.js?v=20261224',
+  'js/special-live.js?v=20261225',
+  'js/christmas-popup.js?v=20261224c',
+  'js/yearend-popup.js?v=20261229ny',
+  'js/catechism-popup.js?v=20261229ny',
 ];
 // 교인용(수요 말씀·예배 순서 눌러 보기)은 화면이 다 뜬 뒤에 (3바퀴)
 const lateScripts = ['js/worship-view.js?v=20261018grp', 'js/wed-notes.js?v=20261111ref'];
 const preload = [
-  { href: bgS.src, type: 'image/avif', media: '(max-width: 900px)' },
-  { href: bgL.src, type: 'image/avif', media: '(min-width: 901px)' },
+  { href: 'images/sky/sky_b_m.webp', media: '(max-width: 900px)' },
+  { href: 'images/sky/sky_b.webp', media: '(min-width: 901px)' },
 ];
+// 2027 새해 첫 화면: 구름 영상 재생(js 묶음에 넣지 않고 그대로 싣는다)
+const skyJs = "(function(){var h=document.querySelector(\".ny-hero\"),s=document.querySelector(\".sky\"),a=[].slice.call(s.querySelectorAll(\"video\")),m=matchMedia(\"(max-width:900px)\").matches?\"_m\":\"\",F=1.8,cur=0;\nvar H=document.getElementById(\"header\");function top(){H&&H.classList.toggle(\"clear\",scrollY<innerHeight*.6)}addEventListener(\"scroll\",top,{passive:true});var n=0,w=setInterval(function(){H=document.getElementById(\"header\");top();if(H||n++>40)clearInterval(w)},50);\n// 윈도우 「애니메이션 효과」가 꺼진 PC에서도 구름은 흐르게 한다(12/29 목사님 PC). 데이터 절약일 때만 그림\nif(navigator.connection&&navigator.connection.saveData)return;\nvar src=\"images/sky/sky_b\"+m+\".mp4\";a[0].src=src;\na[0].addEventListener(\"playing\",function(){a[0].classList.add(\"on\");setTimeout(function(){a[1].preload=\"auto\";a[1].src=src},3000)},{once:true});\nvar see=true;function go(x){x.muted=true;var p=x.play();if(p)p.catch(function(){})}go(a[0]);\n// 끝나기 직전에 처음 장면을 부드럽게 겹쳐 이음매가 보이지 않게\nsetInterval(function(){var x=a[cur],y=a[1-cur];if(!see||!x.duration||x.paused)return;if(x.duration-x.currentTime<F&&y.readyState>1){y.currentTime=0;go(y);y.classList.add(\"on\");x.classList.remove(\"on\");cur=1-cur}},200);\n// 이어질 영상이 늦으면 처음으로\na.forEach(function(x){x.addEventListener(\"ended\",function(){if(a[cur]===x){x.currentTime=0;go(x)}})});\nif(\"IntersectionObserver\" in window)new IntersectionObserver(function(e){see=e[0].isIntersecting;see?go(a[cur]):a.forEach(function(x){x.pause()})}).observe(h)})()";
 ---
 <Base title="노진교회 | 화성 장안면 노진리 장로교회" path="/" scripts={scripts} headScripts={['js/page-slide.js?v=20261005ts']} preload={preload} lateScripts={lateScripts}
       description="경기도 화성시 장안면 노진리의 노진교회(대한예수교장로회 합동). 주일 낮 예배 오전 11시, 노진초등학교 건너편. 처음 오시는 분을 반갑게 맞이합니다.">
@@ -57,18 +51,11 @@ const preload = [
     <span class="live-dot" aria-hidden="true"></span><span>실시간 예배 영상보기</span>
   </a>
 
-  <style is:inline set:html={heroCss}></style>
-  <section id="home" class="hero hero-full">
+  <link rel="stylesheet" href="css/newyear-hero.css?v=20261229sky" />
+  <section id="home" class="hero hero-full ny-hero f0 gc n2">
+    <div class="sky" aria-hidden="true"><video muted playsinline preload="auto"></video><video muted playsinline preload="none"></video></div>
     <div class="hero-stage">
-      <div class="hero-headline">
-        <p class="hero-tagline">하나님을 기쁘시게 하는 아름다운 교회</p>
-        <h1 class="hero-brush"><span class="hb-stroke"><span class="hb-line">창세기에 담긴</span> <span class="hb-line">하나님의 은혜</span></span></h1>
-        <a class="nj-hero-info" href="#visit"><span>{FIRST_VISIT.name} <b>{FIRST_VISIT.time}</b></span><span class="sep" aria-hidden="true"></span><span>화성 장안면 · {CHURCH.landmark}</span></a>
-      </div>
-      <div class="hero-pair" aria-hidden="true">
-        <img class="hp-down" src={pd.src} srcset={`${pdS.src} 407w, ${pd.src} 814w`} sizes="(max-width: 760px) 130px, 340px" alt="" width="407" height="532" decoding="async" fetchpriority="high" />
-        <img class="hp-up" src={pu.src} srcset={`${puS.src} 407w, ${pu.src} 814w`} sizes="(max-width: 760px) 130px, 340px" alt="" width="407" height="532" decoding="async" loading="lazy" />
-      </div>
+      <h1 class="lt" aria-label="빛을 우리 마음에 비추셨느니라"><span class="lt-in" aria-hidden="true"><span class="row"><i class="s0"></i><i class="s1"></i></span><span class="row"><i class="s2"></i></span><span class="row"><i class="s3"></i></span></span></h1>
       <a href="word.html#sermon" class="hero-sermon-banner" id="heroSermonBanner">
         <span class="hsb-label">이번 주 설교</span>
         <span class="hsb-title">불러오는 중…</span>
@@ -113,4 +100,5 @@ const preload = [
       </div>
     </div>
   </section>
+  <script is:inline set:html={skyJs}></script>
 </Base>

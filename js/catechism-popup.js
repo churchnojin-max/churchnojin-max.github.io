@@ -14,6 +14,7 @@
     ".ct-foot{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:#5A4638;color:#FFFDF9;font-size:14px}" +
     ".ct-foot label{display:flex;gap:7px;align-items:center;min-height:36px;cursor:pointer}" +
     ".ct-foot button{border:0;border-radius:18px;padding:8px 18px;background:#FFFDF9;color:#5A4638;font:inherit;font-weight:700;cursor:pointer}" +
+    "@media (max-width:1024px){.ct-ov.ct-side{z-index:10041;background:rgba(10,20,14,.25);align-items:flex-end;padding-bottom:36px}}" +
     "@media (min-width:1025px){.ct-ov{inset:auto 24px 24px auto;padding:0;background:none;display:block}.ct-ov.ct-side{right:388px}.ct-card{width:min(350px,calc((100vh - 160px)*.75))}}";
   function show() {
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
@@ -34,7 +35,7 @@
   (function wait() {
     var ye = document.querySelector(".ye-ov"); if (ye) seen = true;
     var busy = [].some.call(document.querySelectorAll('[role="dialog"]:not(.ye-card):not(.xm-card), .welcome-ov, .site-welcome'), function (e) { return e.offsetParent !== null; });
-    if (!seen || busy || xmas() || (ye && !wide.matches)) return setTimeout(wait, 500);
+    if (!seen || busy || xmas()) return setTimeout(wait, 500);
     show();
   })();
 })();
