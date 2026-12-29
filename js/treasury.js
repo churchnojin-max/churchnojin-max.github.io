@@ -138,23 +138,30 @@
     var wait = (list || []).filter(function (b) { return b.status === "draft"; }), done = (list || []).filter(function (b) { return b.status === "posted"; }), own = B.role === "owner";
     return (wait.length ? '<div class="tr-card" style="border-color:var(--gold)"><h2>' + (own ? "확인을 기다리는 헌금" : "목사님 확인을 기다리는 헌금") + "</h2>" + wait.map(function (b) {
         return '<div class="tr-row sp" style="padding:6px 0"><div><b>' + esc(b.title) + '</b><div class="mut">' + num(b.n) + "줄 · " + won(b.income) + " · " + esc(b.created_name) + " · " + when(b.sent_at || b.created_at) + '</div></div><button class="b" data-wk="' + b.id + '">' + (own ? "보고 확인하기" : "다시 보기") + "</button></div>"; }).join("") + "</div>" : "") +
-      '<div class="tr-card"><h2>이번 주 헌금 전체 입력하기</h2><p style="margin:0 0 12px">헌금 내역서를 찍어 올리면 이름과 금액을 읽어 옵니다. 맞는지 보고 ' + (own ? "확인을 누르면 장부에 들어갑니다." : "목사님께 보내면 끝납니다.") + "</p>" +
-      '<div class="tr-row"><button class="b" id="wkCam">사진 찍기</button><button class="b w" id="wkPic">찍어 둔 사진 고르기</button></div><div id="wkS" aria-live="polite"></div>' +
-      '<p class="mut" style="margin:12px 0 0">종이가 두 장이면 두 장 모두 찍어 주세요. 총합계 줄까지 나오게, 그림자 없이 바로 위에서 찍으면 잘 읽힙니다.' + (PRAC ? " 연습장을 보고 있어도 여기서 보낸 것은 실제 장부로 갑니다." : "") + '</p>' +
+      '<div class="tr-card"><h2>이번 주 헌금 전체 입력하기</h2><p style="margin:0 0 12px">헌금 내역서를 스캔하거나 찍어 올리면 이름과 금액을 읽어 옵니다. 맞는지 보고 ' + (own ? "확인을 누르면 장부에 들어갑니다." : "목사님께 보내면 끝납니다.") + "</p>" +
+      '<div class="tr-row"><button class="b" id="wkPic">스캔 파일·사진 고르기</button><button class="b w" id="wkCam">사진 찍기</button></div><div class="tr-drop" id="wkDrop">스캔한 파일을 여기에 끌어다 놓아도 됩니다</div><div id="wkS" aria-live="polite"></div>' +
+      '<p class="mut" style="margin:12px 0 0"><b>사진(JPG·PNG)과 PDF만 받습니다.</b> 다른 파일은 저절로 거절합니다. 종이가 두 장이면 두 장 모두 올려 주세요. 총합계 줄까지 나오게, 그림자 없이 바로 위에서 찍으면 잘 읽힙니다.' + (PRAC ? " 연습장을 보고 있어도 여기서 보낸 것은 실제 장부로 갑니다." : "") + '</p>' +
       (done.length ? '<p class="mut" style="margin:6px 0 0">지난 8일 안에 장부에 들어간 것: ' + done.map(function (b) { return esc(b.title) + " " + won(b.income); }).join(", ") + "</p>" : "") +
-      '<input type="file" id="wkFc" accept="image/*" capture="environment" hidden><input type="file" id="wkFp" accept="image/*" multiple hidden></div>';
+      '<input type="file" id="wkFc" accept="image/*" capture="environment" hidden><input type="file" id="wkFp" accept="image/*,.pdf,application/pdf" multiple hidden></div>';
   }
   function bindWk() {
     var m = main(), q = function (s) { return m.querySelector(s); }; if (!q("#wkCam")) return; WK = [];
     q("#wkCam").onclick = function () { q("#wkFc").click(); }; q("#wkPic").onclick = function () { q("#wkFp").click(); };
-    q("#wkFc").onchange = q("#wkFp").onchange = function () { [].forEach.call(this.files, function (f) { if (/^image\//.test(f.type)) WK.push(f); }); this.value = ""; show(); };
+    q("#wkFc").onchange = q("#wkFp").onchange = function () { var l = [].slice.call(this.files); this.value = ""; take(l); };
+    onDrop(q("#wkDrop"), take);
+    var line = Promise.resolve(), left = 0;
+    function take(l) {   // 하나씩 살펴 사진과 PDF만 담는다. 거절한 것은 까닭을 모아 알린다
+      var bad = []; if (!l.length) return; left++; q("#wkS").innerHTML = '<p class="mut" style="margin:12px 0 0">파일을 살펴보는 중입니다…</p>';
+      line = l.reduce(function (p, f) { return p.then(function () { return FinGuard.look(f, "사진PDF"); }).then(function (k) { return k.kind === "pdf" ? FinGuard.pages(f, 12) : [f]; }).then(function (a) { a.forEach(function (x) { WK.push(x); }); }).catch(function (e) { bad.push("「" + f.name + "」 " + (e.guard ? e.message : "파일을 읽지 못했습니다.")); }); }, line)
+        .then(function () { left--; if (!left && q("#wkS") && q("#wkS").isConnected) show(); if (bad.length) say("받지 않은 파일이 있습니다", bad.join("\n\n")); });
+    }
     m.querySelectorAll("[data-wk]").forEach(function (b) { b.onclick = function () { openBatch(+b.dataset.wk); }; });
     function show() {
       var s = q("#wkS"); s.querySelectorAll("img").forEach(function (i) { URL.revokeObjectURL(i.src); });
       s.innerHTML = WK.length ? '<div class="tr-row" style="margin-top:14px">' + WK.map(function (f, i) { return '<div style="text-align:center"><img src="' + URL.createObjectURL(f) + '" alt="올릴 사진 ' + (i + 1) + '" style="width:96px;height:128px;object-fit:cover;border-radius:8px;border:1px solid var(--ln);display:block"><button class="b w s" data-del="' + i + '" style="margin-top:6px">빼기</button></div>'; }).join("") + '</div><div class="tr-row" style="margin-top:12px"><button class="b" id="wkGo">' + WK.length + "장 읽기 시작</button></div>" : "";
       s.querySelectorAll("[data-del]").forEach(function (b) { b.onclick = function () { WK.splice(+b.dataset.del, 1); show(); }; });
       if (q("#wkGo")) q("#wkGo").onclick = function () { readPhotos(WK.slice(), false, true); };
-      q("#wkCam").textContent = WK.length ? "한 장 더 찍기" : "사진 찍기";
+      q("#wkCam").textContent = WK.length ? "한 장 더 찍기" : "사진 찍기"; q("#wkPic").textContent = WK.length ? "더 고르기" : "스캔 파일·사진 고르기";
     }
   }
   function wkTable() {
@@ -165,8 +172,9 @@
   // ───────── 올리기 ─────────
   function upBox() {
     return '<div class="tr-up"><button data-u="file"><b>파일 올리기</b><span class="mut">엑셀 · 워드 · 한글(hwpx) · PDF</span></button><button data-u="cam"><b>찍어 올리기</b><span class="mut">장부나 명세를 휴대폰으로 바로 찍기</span></button><button data-u="pic"><b>사진 올리기</b><span class="mut">찍어 둔 장부 사진 고르기 (여러 장)</span></button><button data-u="rcp"><b>영수증 올리기</b><span class="mut">영수증 한 장이 지출 한 줄로</span></button><button data-u="hand"><b>직접 적기</b><span class="mut">빈 표에 적거나 엑셀에서 복사해 붙이기</span></button></div>' +
-      '<div class="tr-drop" id="trDrop">파일이나 사진을 여기에 끌어다 놓아도 됩니다</div><input type="file" id="fFile" accept=".xlsx,.xls,.xlsm,.csv,.doc,.rtf,.docx,.hwpx,.pdf" hidden><input type="file" id="fCam" accept="image/*" capture="environment" hidden><input type="file" id="fPic" accept="image/*" multiple hidden><input type="file" id="fRcp" accept="image/*" multiple hidden>';
+      '<div class="tr-drop" id="trDrop">파일이나 사진을 여기에 끌어다 놓아도 됩니다</div><input type="file" id="fFile" accept=".xlsx,.xls,.csv,.doc,.rtf,.docx,.hwpx,.pdf" hidden><input type="file" id="fCam" accept="image/*" capture="environment" hidden><input type="file" id="fPic" accept="image/*" multiple hidden><input type="file" id="fRcp" accept="image/*" multiple hidden>';
   }
+  function onDrop(el, fn) { ["dragover", "dragleave", "drop"].forEach(function (n) { el.addEventListener(n, function (e) { e.preventDefault(); el.classList.toggle("on", n === "dragover"); if (n === "drop" && e.dataTransfer.files.length) fn([].slice.call(e.dataTransfer.files)); }); }); }
   var REPL = null;
   function bindUp() {
     var m = main(), ids = { file: "fFile", cam: "fCam", pic: "fPic", rcp: "fRcp" };
@@ -174,12 +182,12 @@
     m.querySelector("#fFile").onchange = function () { if (this.files[0]) readFile(this.files[0]); };
     m.querySelector("#fCam").onchange = m.querySelector("#fPic").onchange = function () { if (this.files.length) readPhotos([].slice.call(this.files), false); };
     m.querySelector("#fRcp").onchange = function () { if (this.files.length) readPhotos([].slice.call(this.files), true); };
-    var dr = m.querySelector("#trDrop"); ["dragover", "dragleave", "drop"].forEach(function (n) { dr.addEventListener(n, function (e) { e.preventDefault(); dr.classList.toggle("on", n === "dragover"); if (n !== "drop") return; var f = [].slice.call(e.dataTransfer.files); if (!f.length) return; if (f.every(function (x) { return /^image\//.test(x.type); })) readPhotos(f, false); else if (f.length > 1) say("파일은 하나씩 올려 주세요", "한 파일이 한 묶음이 되어야 나중에 고치고 내리기가 쉽습니다."); else readFile(f[0]); }); });
+    onDrop(m.querySelector("#trDrop"), function (f) { if (f.every(function (x) { return /^image\//.test(x.type); })) readPhotos(f, false); else if (f.length > 1) say("파일은 하나씩 올려 주세요", "한 파일이 한 묶음이 되어야 나중에 고치고 내리기가 쉽습니다."); else readFile(f[0]); });
   }
   function vUp(repl) {
     REPL = repl || null;
     main().innerHTML = (REPL ? '<div class="tr-note"><b>「' + esc(REPL.title) + '」을 새 자료로 바꿉니다.</b> 새 자료를 장부에 올리는 순간 옛 자료는 저절로 내려갑니다.</div>' : "") + '<div class="tr-card"><h2>자료 올리기</h2>' + upBox() + "</div>" +
-      '<div class="tr-card"><h2>올리면 이렇게 됩니다</h2><ol style="margin:0;padding-left:1.3em"><li>날짜·항목·이름·금액을 표로 읽어 옵니다.</li><li>자료에 적힌 합계와 맞는지, 이미 장부에 있는 줄인지 살펴 알려 드립니다.</li><li>틀린 곳을 고치고 <b>장부에 올리기</b>를 누르면 끝납니다. 올린 뒤에는 재정부장과 담임목사만 고칠 수 있고, 고친 내용이 그 줄에 남습니다.</li></ol><p class="mut" style="margin:10px 0 0">재정부 프로그램에서 뽑은 엑셀·워드 파일을 그대로 올리면 됩니다. 옛 한글(.hwp) 파일은 PDF로 저장해 올려 주세요. 원본 파일은 비공개로 보관됩니다.</p></div>';
+      '<div class="tr-card"><h2>올리면 이렇게 됩니다</h2><ol style="margin:0;padding-left:1.3em"><li>날짜·항목·이름·금액을 표로 읽어 옵니다.</li><li>자료에 적힌 합계와 맞는지, 이미 장부에 있는 줄인지 살펴 알려 드립니다.</li><li>틀린 곳을 고치고 <b>장부에 올리기</b>를 누르면 끝납니다. 올린 뒤에는 재정부장과 담임목사만 고칠 수 있고, 고친 내용이 그 줄에 남습니다.</li></ol><p class="mut" style="margin:10px 0 0">재정부 프로그램에서 뽑은 엑셀·워드 파일을 그대로 올리면 됩니다. 매크로가 들어갈 수 있는 옛 엑셀·워드 파일과 정해진 종류가 아닌 파일은 받지 않습니다. 그럴 때는 PDF로 저장해 올려 주세요. 원본 파일은 비공개로 보관됩니다.</p></div>';
     bindUp();
   }
   function draft(o) { D = Object.assign({ id: null, title: "", kind: "file", summary: false, fund: "일반회계", practice: PRAC, period_from: "", period_to: "", file_name: "", files: [], file_paths: null, file_hash: "", stated_in: null, stated_out: null, note: "", rows: [], sheets: null, dirty: true, replaces: REPL ? REPL.id : null }, o); if (REPL) { D.title = D.title || REPL.title; D.fund = REPL.fund; } REPL = null; PAGE = 0; ONLY = false; go("edit"); }
@@ -193,16 +201,13 @@
     use.forEach(function (s) { if (s.stated["수입"] !== undefined) si = (si || 0) + s.stated["수입"]; if (s.stated["지출"] !== undefined) so = (so || 0) + s.stated["지출"]; if (s.from && (!f || s.from < f)) f = s.from; if (s.to && (!t || s.to > t)) t = s.to; s.rows.forEach(function (r) { rows.push(row(r)); }); });
     return { rows: rows, stated_in: si, stated_out: so, period_from: f || "", period_to: t || "", summary: use.length > 0 && use.every(function (s) { return s.summary; }), sheets: sh };
   }
-  function oldFile(ext) { return say("이 파일은 바로 읽을 수 없습니다", "옛 " + (ext === "hwp" ? "한글(.hwp)" : "워드(.doc)") + " 형식입니다.\n그 프로그램에서 열어 PDF로 저장한 뒤 올리시거나, 화면을 사진으로 찍어 올려 주세요."); }
   function readFile(f) {
     var ext = (f.name.split(".").pop() || "").toLowerCase(), base = f.name.replace(/\.[^.]+$/, "");
     if (/^image\//.test(f.type)) return readPhotos([f], false);
-    if (ext === "hwp") return oldFile(ext);
-    if (!/^(xlsx|xls|xlsm|csv|doc|rtf|docx|hwpx|pdf)$/.test(ext)) return say("읽을 수 없는 파일입니다", "엑셀·워드·한글(hwpx)·PDF·사진을 올려 주세요.");
     if (f.size > 10485760) return say("파일이 너무 큽니다", "10MB까지 올릴 수 있습니다. 기간을 나눠 뽑아 주세요.");
-    TAB = "edit"; busy(ext === "pdf" ? "PDF를 읽는 중입니다. 쪽수에 따라 1~2분 걸릴 수 있습니다…" : "파일을 읽는 중입니다…"); var k = busyN, o = { kind: "file", title: base, file_name: f.name, files: [{ blob: f, ext: ext, type: f.type }] };
+    TAB = "edit"; busy(ext === "pdf" ? "PDF를 읽는 중입니다. 쪽수에 따라 1~2분 걸릴 수 있습니다…" : "파일을 읽는 중입니다…"); var k = busyN, o = { kind: "file", title: base, file_name: f.name, files: [] };
     var opt = { fileDate: TRP.dateInName(f.name), year: B.today < B.start && !PRAC ? B.start.slice(0, 4) : B.today.slice(0, 4) };
-    hash(f).then(function (h) {
+    FinGuard.look(f).then(function (g) { if (g.kind === "image") throw new Error("이름이 다른 사진 파일입니다. 「사진 올리기」로 올려 주세요."); o.files = [{ blob: f, ext: g.ext, type: g.type }]; return g.kind === "pdf" ? FinGuard.clean(f) : null; }).then(function () { return hash(f); }).then(function (h) {
       o.file_hash = h;
       if (ext === "pdf") return b64(f).then(function (d) { return ai({ pdf: { data: d } }, opt); }).then(function (r) { return Object.assign(o, r); });
       return needX().then(function () { return window.JSZip || ext === "docx" || ext === "hwpx" ? lib("js/jszip.min.js", "JSZip") : null; }).then(function () { return TRP.sheets(f); }).then(function (sh) {
@@ -210,7 +215,7 @@
         var t = TRP.asText(sh); if (!t.trim()) throw new Error("파일 안에서 글이나 표를 찾지 못했습니다.");
         busyText("표 모양이 낯설어 AI로 다시 읽는 중입니다…"); return ai({ text: t.slice(0, 55000) }, opt).then(function (r) { if (t.length > 55000) r.note = "자료가 길어 앞부분만 읽었습니다. 나눠서 올려 주세요."; return Object.assign(o, r); });
       });
-    }).then(function (o) { if (k <= busyN && TAB === "edit") draft(o); }).catch(function (e) { TAB = "up"; go("up", REPL); if (e.message === "olddoc") oldFile("doc"); else oops(e); });
+    }).then(function (o) { if (k <= busyN && TAB === "edit") draft(o); }).catch(function (e) { TAB = "up"; go("up", REPL); if (e.guard) say("이 파일은 받지 않습니다", e.message); else oops(e); });
   }
   function busyText(t) { var e = main().querySelector(".tr-spin"); if (e) e.textContent = t; }
   function b64(blob) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result.split(",")[1]); }; r.onerror = no; r.readAsDataURL(blob); }); }
@@ -232,7 +237,7 @@
   function readPhotos(files, rcp, wk) {
     if (files.length > 12) return say("사진은 한 번에 12장까지입니다", "나눠서 올려 주세요.");
     TAB = "edit"; busy("사진 크기를 줄이는 중입니다…"); var out = [], opt = { year: !wk && B.today < B.start && !PRAC ? B.start.slice(0, 4) : B.today.slice(0, 4) };
-    files.reduce(function (p, f) { return p.then(function () { return shrink(f, rcp ? 1800 : 2400).then(function (b) { return hash(b).then(function (h) { if (!out.some(function (x) { return x.hash === h; })) out.push({ blob: b, ext: "jpg", type: "image/jpeg", hash: h, name: f.name }); }); }); }); }, Promise.resolve()).then(function () {
+    files.reduce(function (p, f) { return p.then(function () { return FinGuard.look(f, "사진PDF"); }).then(function (g) { if (g.kind !== "image") throw new Error("「" + f.name + "」 사진이 아닙니다. PDF는 「파일 올리기」로 올려 주세요."); return shrink(f, rcp ? 1800 : 2400).then(function (b) { return hash(b).then(function (h) { if (!out.some(function (x) { return x.hash === h; })) out.push({ blob: b, ext: "jpg", type: "image/jpeg", hash: h, name: f.name }); }); }); }); }, Promise.resolve()).then(function () {
       var done = 0, tell = function () { busyText("AI가 사진을 읽는 중입니다… (" + done + "/" + out.length + "장) 한 장에 10~40초 걸립니다."); }; tell();
       var res = [], next = 0, one = function () { if (next >= out.length) return Promise.resolve(); var i = next++, x = out[i];
         return b64(x.blob).then(function (d) { return rcp ? fn("receipt-read", { images: [{ data: d, media_type: "image/jpeg" }] }).then(function (r) { return receipt(r.results && r.results[0], x.name); }) : ai({ image: { data: d, media_type: "image/jpeg" } }, opt); })
