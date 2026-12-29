@@ -864,6 +864,7 @@
       });
       const wm = document.getElementById("workMenu");
       if (wm) wm.hidden = !any;
+      finButton(!!p.practice);
       const na = document.getElementById("navAdmin");       // 휴대폰 햄버거 메뉴 속 교회행정
       if (na) na.style.display = any ? "" : "none";
       // 재정관리 권한이 없는 분이 「교회행정」 글자를 누르면, 못 여는 재정관리 대신 볼 수 있는 첫 화면으로 간다
@@ -871,6 +872,28 @@
         const top = na.querySelector("a"), subs = [...na.querySelectorAll("[data-perm]")].filter((a) => !a.hidden);
         if (top && subs.length && !subs.some((a) => a.getAttribute("href") === top.getAttribute("href"))) top.setAttribute("href", subs[0].getAttribute("href"));
       }
+    }
+    // 「재정 신청하기」 칸(2026-12-29 목사님 말씀: 오른쪽 위, 화면을 내려도 따라오게). 재정 청구 권한(practice)을 받은 분께만.
+    // 머리글(#header) 안에 붙여 머리글을 따라 움직이고, 메뉴를 펼치면 메뉴 뒤로 간다. 실제 청구를 열면 href 를 claims.html 로 바꾼다.
+    // 표·입력 칸이 많은 일하는 화면과 예배·악보 화면에서는 글을 가리므로 띄우지 않는다.
+    function finButton(on) {
+      const here = (location.pathname.split("/").pop() || "index.html").replace(/\.html$/, "");
+      const skip = /^(claims|claims-practice|finance|finance-demo|treasury|receipt|gyojeok|office|admin|tool|home-settings|worship|scores|reset|withdraw)$/;
+      const head = document.getElementById("header");
+      let b = document.getElementById("finGo");
+      if (!on || !head || skip.test(here)) { if (b) b.remove(); document.documentElement.classList.remove("has-fingo"); return; }
+      document.documentElement.classList.add("has-fingo");
+      if (b) return;
+      const st = document.createElement("style");
+      st.textContent = "#finGo{position:absolute;right:10px;top:calc(100% + 12px);z-index:-1;display:block;white-space:nowrap;text-decoration:none;font-family:'Noto Sans KR','Pretendard',sans-serif;font-weight:700;font-size:20px;line-height:1.4;letter-spacing:0;color:#fff;background:#B08A45;border:3px solid #fff;border-radius:999px;padding:11px 26px;box-shadow:0 6px 18px rgba(0,0,0,.35)}" +
+        "#finGo:hover,#finGo:focus-visible{background:#94702F}#header.menu-open #finGo{visibility:hidden}" +
+        "@media (min-width:1025px){.has-fingo .ye-card{max-height:calc(100vh - 210px)!important}}" +
+        "@media (max-width:900px){#finGo{right:2px;top:calc(100% + 8px);font-size:17px;padding:7px 18px}.has-fingo .hero-tagline{margin-top:56px}.has-fingo .page-hero{padding-top:158px}}" +
+        "@media print{#finGo{display:none}}";
+      document.head.appendChild(st);
+      b = document.createElement("a");
+      b.id = "finGo"; b.href = "claims-practice.html"; b.textContent = "🧾 재정 신청하기";
+      head.appendChild(b);
     }
     // 교회행정 버튼: 마우스를 올리면 열리고(css), 눌러도 열리고 닫힌다(터치 화면·키보드)
     (function () {
