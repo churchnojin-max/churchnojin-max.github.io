@@ -1401,14 +1401,16 @@ function escB(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => (
 function sbBulletinCardHTML(b, i) {
   const d = b.data || {};
   const dl = String(b.bdate || "").slice(0, 10).replace(/-/g, ". ");
-  return `
+  const paper = paperOf(b);
+  if (paper) paperCss();
+  return `${paper ? '<div class="pb-wrap">' : ""}
     <button class="bulletin-card" data-sb="${i}">
       <span class="b-week">${escB(d.week || "주보")}</span>
       <span class="b-date">${escB(dl)}</span>
       <h4>${escB(b.title || "(제목 없음)")}</h4>
       <p class="b-ref">${escB(b.scripture || "")}</p>
       <span class="b-more">주보 보기 →</span>
-    </button>`;
+    </button>${paper ? `<button type="button" class="pb-card" data-paper-sb="${i}">종이 주보 그대로 보기</button></div>` : ""}`;
 }
 
 function renderBulletins() {
@@ -1424,6 +1426,11 @@ function renderBulletins() {
   bulletinList.innerHTML =
     sbItems.map(({ b, i }) => sbBulletinCardHTML(b, i)).join("") +
     items.map(({ b, i }) => bulletinCardHTML(b, i)).join("");
+  // 로그인하지 않은 분께는 목록 위에 안내 한 줄만
+  const ask = sbItems.some(({ b }) => b.data && b.data.has_paper === true) && window.ChurchSignedIn && !window.ChurchSignedIn();
+  let row = document.getElementById("paperAsk");
+  if (ask && !row) { paperCss(); row = document.createElement("div"); row.id = "paperAsk"; row.innerHTML = PAPER_LOGIN; bulletinList.before(row); }
+  if (row) row.hidden = !ask;
   bulletinEmpty.hidden = (items.length + sbItems.length) > 0;
   renderBulletinMonthLinks(month, !!q);
 }
@@ -1518,6 +1525,44 @@ function closeModal() {
   document.body.style.overflow = "";
 }
 
+// ===== 종이 주보 그대로 보기 (2026-12-29 목사님) — 그림은 비공개 보관함에 있고 정회원만 열린다(js/paper-bulletin.js) =====
+// 정회원: data.paper 가 있으면 단추 / 로그인하지 않은 분: data.has_paper 면 로그인 안내 / 외부 성도·승인 대기: 아무것도 보이지 않음
+const PAPER_V = "20261229paper";
+function paperMember() { return !!(window.ChurchSignedIn && window.ChurchSignedIn()) && !(window.ChurchPending && window.ChurchPending()) && !(window.ChurchOutside && window.ChurchOutside()); }
+function paperOf(b) { const p = b && b.data && b.data.paper; return paperMember() && p && p.dir && Array.isArray(p.files) && p.files.length ? p : null; }
+function paperCss() {
+  if (document.getElementById("paperCss")) return;
+  document.head.insertAdjacentHTML("beforeend", `<link id="paperCss" rel="stylesheet" href="css/paper-bulletin.css?v=${PAPER_V}">`);
+}
+let paperJs = null;
+function withPaper(fn) {
+  if (!paperJs) paperJs = new Promise((ok, no) => {
+    const s = document.createElement("script"); s.src = `js/paper-bulletin.js?v=${PAPER_V}`; s.onload = ok;
+    s.onerror = () => { paperJs = null; s.remove(); no(); }; document.body.appendChild(s);
+  });
+  paperJs.then(() => fn(window.PaperBulletin)).catch(() => alert("종이 주보를 불러오지 못했습니다. 잠시 뒤에 다시 눌러 주세요."));
+}
+function openPaper(b) {
+  const p = paperOf(b), m = String(b.bdate || "").match(/^\d{4}-(\d{2})-(\d{2})/);
+  if (p) withPaper((v) => v.open(p, "종이 주보" + (m ? ` · ${+m[1]}월 ${+m[2]}일` : "")));
+}
+const PAPER_LOGIN = `<div class="pb-row"><p><b>종이 주보 그대로 보기</b>노진교회 성도님은 로그인하시면 인쇄된 주보도 보실 수 있습니다</p><button type="button" class="pb-go line" data-mo="login">로그인하고 보기</button></div>`;
+function paperRow(b) {
+  if (paperOf(b)) { paperCss(); return `<div class="pb-row"><p><b>인쇄된 주보 모양으로도 보실 수 있습니다</b>교회에서 받으신 종이 주보와 내용이 같습니다</p><button type="button" class="pb-go" data-paper>종이 주보 그대로 보기</button></div>`; }
+  if (b && b.data && b.data.has_paper === true && window.ChurchSignedIn && !window.ChurchSignedIn()) { paperCss(); return PAPER_LOGIN; }
+  return "";
+}
+// PDF 원본 단추: 비공개 자리(pdf_path)가 있으면 짧은 주소로, 없으면 예전 주소로
+function pdfBtn(d, label) {
+  if (d.pdf_path) return paperMember() ? `<button type="button" class="btn btn-line" data-pdf-path="${escB(d.pdf_path)}">${label}</button>` : "";
+  return d.pdf_url ? `<a class="btn btn-line" href="${escB(d.pdf_url)}" target="_blank" rel="noopener">${label}</a>` : "";
+}
+document.addEventListener("click", (e) => {
+  const t = e.target.closest && e.target.closest("[data-pdf-path]");
+  if (t) withPaperFile(t.getAttribute("data-pdf-path"));
+});
+function withPaperFile(path) { withPaper((v) => v.openFile(path)); }
+
 // Supabase 게시 주보 — 공용 렌더러(js/bulletin-render.js)로 완성된 주보 화면을 새 탭에 연다(헌금 금액 없음).
 // PDF를 함께 올린 주보도 내용이 있으면 완성된 화면을 먼저 보여 준다(2026-09-29 목사님 요청).
 // 예배 순서·본문 등 내용 없이 PDF만 올린 주보일 때만 PDF를 연다.
@@ -1527,14 +1572,17 @@ function bulletinHasContent(b) {
 }
 function openPublicBulletinView(b) {
   if (!b) return;
-  const pdfUrl = b.data && b.data.pdf_url;
-  if (window.BulletinRender && (bulletinHasContent(b) || !pdfUrl)) { window.BulletinRender.open(b, { amounts: false }); return; }
+  const pdfPath = b.data && b.data.pdf_path, pdfUrl = b.data && b.data.pdf_url;
+  if (window.BulletinRender && (bulletinHasContent(b) || !(pdfPath || pdfUrl))) { window.BulletinRender.open(b, { amounts: false }); return; }
+  if (pdfPath) { withPaperFile(pdfPath); return; }
   if (pdfUrl) { window.open(pdfUrl, "_blank", "noopener"); return; }
   alert("주보 보기를 불러오지 못했습니다. 페이지를 새로고침해 주세요.");
 }
 
 if (modal) {
   if (bulletinList) bulletinList.addEventListener("click", (e) => {
+    const pa = e.target.closest("[data-paper-sb]");
+    if (pa) { openPaper(SB_BULLETINS[Number(pa.dataset.paperSb)]); return; }
     const card = e.target.closest(".bulletin-card");
     if (!card) return;
     if (card.dataset.sb != null) { openPublicBulletinView(SB_BULLETINS[Number(card.dataset.sb)]); return; }
@@ -1721,7 +1769,7 @@ if (homeBulletin) {
             ${linksOf(d).length ? `<div class="hbb-links">${linksOf(d).map((l) => `<a class="btn btn-solid hbb-link" href="${escB(l.url)}">${escB(l.label)}</a>`).join("")}</div>` : ""}
             <div class="hbb-actions">
               <button type="button" class="btn btn-solid" data-pop="pop-bulletin">주보 전체 보기</button>
-              ${d.pdf_url ? `<a class="btn btn-line" href="${escB(d.pdf_url)}" target="_blank" rel="noopener">PDF 원본 보기</a>` : ""}
+              ${pdfBtn(d, "PDF 원본 보기")}
             </div>
           </div>`);
 
@@ -1760,6 +1808,7 @@ if (homeBulletin) {
           : "";
 
         homeBulletin.innerHTML = `
+          ${paperRow(b)}
           <div class="hb-card">
             <div class="hb-hd">
               <span class="hb-hd-week">${escB(d.week || "주보")} · 주일 낮 예배</span>
@@ -1777,11 +1826,13 @@ if (homeBulletin) {
             ${noticeHtml}
             <div class="hb-ft">
               <button class="btn btn-line" id="homeBulletinBtn">🖨 완성된 주보 보기 →</button>
-              ${d.pdf_url ? `<a class="btn btn-line" href="${escB(d.pdf_url)}" target="_blank" rel="noopener">📄 PDF 원본 →</a>` : ""}
+              ${pdfBtn(d, "📄 PDF 원본 →")}
             </div>
           </div>`;
         const hbBtn = document.getElementById("homeBulletinBtn");
         if (hbBtn) hbBtn.onclick = () => openPublicBulletinView(b);
+        const paBtn = homeBulletin.querySelector("[data-paper]");
+        if (paBtn) paBtn.onclick = () => openPaper(b);
         };
         const popSrc = document.getElementById("pop-bulletin");
         let showing = null;
