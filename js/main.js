@@ -1900,14 +1900,13 @@ document.querySelectorAll(".qna-q").forEach((btn) => {
   });
 });
 
-// ===== 5-3. 하이델베르크 요리문답 — 카드 클릭 시 문답 탐색 =====
+// ===== 5-3. 소요리문답 · 하이델베르크 요리문답 — 카드 클릭 시 문답 탐색 =====
 (function () {
   const card = document.getElementById("hcCard");
   const modal = document.getElementById("hcModal");
   if (!card || !modal || !window.HEIDELBERG) return;
   const body = document.getElementById("hcBody");
   const search = document.getElementById("hcSearch");
-  const HC = window.HEIDELBERG;
 
   // 자주 묻는 신앙의 궁금증 → 해당 문답 번호
   const CURATED = [
@@ -1930,6 +1929,32 @@ document.querySelectorAll(".qna-q").forEach((btn) => {
     { n: 129, label: "기도 끝의 ‘아멘’은 무슨 뜻인가요?" },
   ];
 
+  // 웨스트민스터 소요리문답(2026-12-29 추가): 같은 창을 함께 쓴다. 카드에 따라 자료·제목·묶음만 바뀐다
+  const WSC_CURATED = [
+    { n: 1, label: "사람은 무엇을 위해 사나요?" },
+    { n: 4, label: "하나님은 어떤 분이신가요?" },
+    { n: 6, label: "삼위일체란 무엇인가요?" },
+    { n: 14, label: "죄란 무엇인가요?" },
+    { n: 21, label: "우리의 구속자는 누구신가요?" },
+    { n: 33, label: "의롭다 하심은 무엇인가요?" },
+    { n: 37, label: "신자는 죽을 때 어떤 유익을 받나요?" },
+    { n: 42, label: "십계명의 핵심은 무엇인가요?" },
+    { n: 60, label: "안식일은 어떻게 거룩하게 지키나요?" },
+    { n: 82, label: "하나님의 계명을 완전히 지킬 수 있는 사람이 있나요?" },
+    { n: 86, label: "예수님을 믿는다는 것은 무엇인가요?" },
+    { n: 87, label: "회개란 무엇인가요?" },
+    { n: 90, label: "성경 말씀은 어떻게 읽고 들어야 하나요?" },
+    { n: 94, label: "세례는 무엇인가요?" },
+    { n: 97, label: "성찬에는 어떤 마음으로 참여해야 하나요?" },
+    { n: 98, label: "기도란 무엇인가요?" },
+    { n: 107, label: "주기도문의 마지막 구절은 무슨 뜻인가요?" },
+  ];
+  const SETS = {
+    hc: { data: window.HEIDELBERG, curated: CURATED, parts: ["비참", "구원", "감사"], title: "하이델베르크 요리문답", en: "HEIDELBERG CATECHISM" },
+    wsc: { data: window.SHORTER_CATECHISM || [], curated: WSC_CURATED, parts: ["믿음의 내용", "하나님의 계명", "믿음·말씀·성례", "기도"], title: "웨스트민스터 소요리문답", en: "SHORTER CATECHISM" },
+  };
+  let set = SETS.hc, HC = set.data;
+
   let part = "전체", query = "";
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const get = (n) => HC.find((x) => x.n === n);
@@ -1938,19 +1963,19 @@ document.querySelectorAll(".qna-q").forEach((btn) => {
     const q = query.trim().toLowerCase();
     let items = HC;
     if (part !== "전체") items = items.filter((x) => x.part === part);
-    if (q) items = items.filter((x) => `문 ${x.n} ${x.q} ${x.a} ${x.ldTitle}`.toLowerCase().includes(q));
+    if (q) items = items.filter((x) => `문 ${x.n} ${x.q} ${x.a} ${x.ldTitle || ""}`.toLowerCase().includes(q));
 
     const curated = !q ? `
       <div class="hc-curated">
         <p class="hc-section-t">이런 것이 궁금하셨나요?</p>
         <div class="hc-chips">
-          ${CURATED.map((c) => `<button class="hc-chip" data-n="${c.n}">${esc(c.label)}</button>`).join("")}
+          ${set.curated.map((c) => `<button class="hc-chip" data-n="${c.n}">${esc(c.label)}</button>`).join("")}
         </div>
       </div>` : "";
 
     const tabs = `
       <div class="hc-filters">
-        ${["전체", "비참", "구원", "감사"].map((p) => `<button class="hc-tab${p === part ? " active" : ""}" data-part="${p}">${p}</button>`).join("")}
+        ${["전체"].concat(set.parts).map((p) => `<button class="hc-tab${p === part ? " active" : ""}" data-part="${p}">${p}</button>`).join("")}
         <span class="hc-count">${items.length}문항</span>
       </div>`;
 
@@ -1959,7 +1984,7 @@ document.querySelectorAll(".qna-q").forEach((btn) => {
           <button class="hc-item" data-n="${x.n}">
             <span class="hc-num">문 ${x.n}</span>
             <span class="hc-q">${esc(x.q)}</span>
-            <span class="hc-ld">${x.part} · ${esc(x.ldTitle)}</span>
+            <span class="hc-ld">${esc(x.part)}${x.ldTitle ? " · " + esc(x.ldTitle) : ""}</span>
           </button>`).join("")}</div>`
       : `<p class="hc-empty">검색 결과가 없습니다.</p>`;
 
@@ -1975,7 +2000,7 @@ document.querySelectorAll(".qna-q").forEach((btn) => {
     body.innerHTML = `
       <button class="hc-back" data-back>← 목록으로</button>
       <div class="hc-detail">
-        <span class="hc-d-meta">제${it.n}문 · 제${it.ld}주일 ${esc(it.ldTitle)} · ${it.part}</span>
+        <span class="hc-d-meta">제${it.n}문${it.ld ? ` · 제${it.ld}주일 ${esc(it.ldTitle)}` : ""} · ${esc(it.part)}</span>
         <h4 class="hc-d-q">${esc(it.q)}</h4>
         <div class="hc-d-a">${ans}</div>
         <div class="hc-d-nav">
@@ -1986,11 +2011,21 @@ document.querySelectorAll(".qna-q").forEach((btn) => {
     body.scrollTop = 0;
   }
 
-  function openModal() { listView(); modal.hidden = false; document.body.style.overflow = "hidden"; }
+  function openModal(key) {
+    set = SETS[key] || SETS.hc; HC = set.data;
+    const put = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    put("hcEyebrow", set.en); put("hcTitle", set.title); put("hcRange", `제1문~제${HC.length}문`);
+    modal.querySelector(".modal-box").setAttribute("aria-label", set.title);
+    listView(); modal.hidden = false;
+    document.body.style.overflow = "hidden";
+  }
   function closeModal() { modal.hidden = true; document.body.style.overflow = ""; if (search) search.value = ""; query = ""; part = "전체"; }
 
-  card.addEventListener("click", openModal);
-  card.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openModal(); } });
+  [[card, "hc"], [document.getElementById("wscCard"), "wsc"]].forEach(([c, key]) => {
+    if (!c) return;
+    c.addEventListener("click", () => openModal(key));
+    c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openModal(key); } });
+  });
 
   body.addEventListener("click", (e) => {
     if (e.target.closest("[data-back]")) { listView(); return; }
@@ -2005,7 +2040,8 @@ document.querySelectorAll(".qna-q").forEach((btn) => {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) closeModal(); });
 
   // 다른 페이지(히어로 등)에서 ?hc=open 으로 진입하면 모달 자동 열기
-  if (new URLSearchParams(location.search).get("hc") === "open") openModal();
+  if (new URLSearchParams(location.search).get("hc") === "open") openModal("hc");
+  if (new URLSearchParams(location.search).get("wsc") === "open") openModal("wsc");
 })();
 
 // ===== 5-4. 목사님의 글(칼럼) — 카드 렌더 + 전문 모달 =====
