@@ -1,0 +1,36 @@
+/* 교회 안내 > 2027년 사역 */
+.yp-head{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:13px 32% 27px 30px;margin-bottom:12px;border-radius:14px;position:relative;background:#FDFBF1 url(../images/plan2027/strip.webp) 100% 30%/cover no-repeat;box-shadow:0 3px 14px rgba(26,58,47,.1)}
+.yp-head>div{display:block}
+.yp-head h2{margin:0;font-family:"Gowun Batang",serif;font-size:clamp(1.8rem,3vw,2.5rem);color:#1A3A2F}
+.yp-head p{margin:0;font-size:1.1rem;color:#23332b;word-break:keep-all}
+.yp-all{flex:none;font:inherit;font-weight:700;font-size:1.02rem;color:#fff;background:#1A3A2F;border:0;border-radius:8px;padding:12px 20px;cursor:pointer}
+.yp-all:hover{background:#10241D}
+.yp-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.yp-m{background:#fff;border:1px solid #cfd6cb;border-radius:12px;overflow:hidden;box-shadow:0 3px 12px rgba(26,58,47,.06)}
+.yp-m h3{margin:0;background:#1A3A2F;color:#fff;border-left:6px solid #BFA06C;padding:4px 14px;font-family:"Gowun Batang",serif;font-size:1.3rem;line-height:1.35}
+.yp-m h3 small{font-size:.95rem;margin-left:2px}
+.yp-m ul{list-style:none;margin:0;padding:6px 7px 8px}
+.yp-m li{margin:0}
+.yp-m button{font:inherit;width:100%;text-align:left;background:none;border:0;border-radius:7px;cursor:pointer}
+.yp-m button,.yp-m .is-off{display:grid;grid-template-columns:4em minmax(0,1fr);align-items:baseline;gap:6px;padding:3px 7px;font-size:1.02rem;line-height:1.4}
+.yp-d{color:#4c5a52;font-weight:600;white-space:nowrap}.is-sun .yp-d{color:#A63F29}
+.yp-t{font-weight:700;color:#17251F;word-break:keep-all;text-decoration:underline;text-decoration-color:#BFA06C;text-underline-offset:4px;text-decoration-thickness:1.5px}
+.yp-t em{font-style:normal;font-weight:500;font-size:.92em;color:#76592a;margin-left:6px;display:inline-block}
+.is-many button{background:#E9F0EA}.is-many+li{margin-top:2px}
+.yp-m button:hover,.yp-m button:focus-visible{background:#1A3A2F}.yp-m button:hover *,.yp-m button:focus-visible *{color:#fff}
+.is-off *{text-decoration:none!important;font-weight:400!important;color:#5d6b63!important}
+.yp-none{padding:6px 8px!important;color:#5d6b63;font-size:1rem}
+.yp-foot{margin:8px 64px 0 2px;font-size:1rem;color:#4c5a52;text-align:right}
+.yp-pop dl{margin:0 0 18px;border-top:2px solid #1A3A2F}
+.yp-pop dl>div{display:grid;grid-template-columns:4em 1fr;gap:12px;padding:11px 4px;border-bottom:1px solid #d9ddd2;font-size:1.15rem}
+.yp-pop dt{color:#76592a;font-weight:700}.yp-pop dd{margin:0;font-weight:700;color:#17251F}
+.yp-pop p{margin:0 0 10px;font-size:1.15rem;line-height:1.75;color:#17251F;word-break:keep-all}
+.yp-pop h4{margin:20px 0 8px;font-size:1.15rem;color:#1A3A2F}
+.yp-days{list-style:none;margin:0;padding:0;border-radius:10px;overflow:hidden;border:1px solid #cfd6cb}
+.yp-days li{display:grid;grid-template-columns:5.2em 1fr;gap:10px;align-items:baseline;padding:10px 14px;background:#fff}.yp-days li:nth-child(odd){background:#F1F5EF}
+.yp-days b{color:#1A3A2F}.yp-days span{font-weight:700;font-size:1.1rem;word-break:keep-all;color:#17251F}.yp-days small{display:inline-block;margin-left:12px;font-weight:500;font-size:.98rem;color:#4c5a52}
+.yp-go{display:inline-block;margin:14px 0;padding:11px 20px;border-radius:8px;background:#1A3A2F;color:#fff!important;font-weight:700;text-decoration:none}
+.yp-pop img{display:block;width:100%;height:auto;border:1px solid #d9ddd2;border-radius:8px}
+@media (min-width:1025px) and (max-height:800px){.yp-head{padding:7px 32% 17px 24px;margin-bottom:9px}.yp-head h2{font-size:1.75rem}.yp-head p{font-size:1rem;margin-top:0}.yp-grid{gap:8px}.yp-m h3{padding:1px 12px;font-size:1.1rem}.yp-m ul{padding:3px 6px 4px}.yp-m button,.yp-m .is-off{padding:1px 6px;font-size:.95rem}.yp-none{padding:2px 7px!important;font-size:.95rem}.yp-foot{margin-top:4px;font-size:.92rem}}
+@media (max-width:1024px){.yp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.yp-head{padding-right:30%}}
+@media (max-width:640px){.yp-grid{grid-template-columns:minmax(0,1fr)}.yp-m.is-empty{display:none}.yp-head{flex-direction:column;align-items:flex-start;padding:22px 20px 84px;background:#FDFBF1 url(../images/plan2027/hill.webp) 85% 100%/auto 260px no-repeat}.yp-head>div{display:block}.yp-m button,.yp-m .is-off{font-size:1.1rem;padding:8px}.yp-days small{display:block;margin:0}.yp-days li{grid-template-columns:4.6em 1fr}}
