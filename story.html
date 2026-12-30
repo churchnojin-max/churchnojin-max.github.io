@@ -29,6 +29,13 @@
   <link rel="stylesheet" href="css/style.css?v=20261228" />
   <link rel="stylesheet" href="css/refresh.css?v=20261209lx16" />
   <link rel="stylesheet" href="css/ministry.css?v=20261230c" />
+  <style>/* 다음 세대: 우리 아이들 캐릭터 그림. PC는 조직표 오른쪽에 바탕과 이어지게 놓는다 */
+.story-scene.is-pic{background:#FAF4E2}
+.story-scene.is-pic img{display:block;width:100%;height:auto}
+@media (min-width:1025px) and (hover:hover) and (pointer:fine){html.snap-page .ng-stage{background:#FAF4E2!important}
+html.snap-page .ng-stage .story-scene.is-pic{position:absolute;inset:0;width:auto;height:auto;margin:0;border:0;border-radius:0;transform:none;background:none;box-shadow:none}
+html.snap-page .ng-stage .story-scene.is-pic img{position:absolute;right:0;top:calc(50% + 44px);transform:translateY(-50%);width:min(68vw,150vh);height:auto;max-width:none;border:0;border-radius:0;box-shadow:none;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 5%),linear-gradient(180deg,transparent 0,#000 6%,#000 95%,transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent 0,#000 5%),linear-gradient(180deg,transparent 0,#000 6%,#000 95%,transparent 100%);mask-composite:intersect}}
+</style>
 </head>
 <body>
 
@@ -47,7 +54,7 @@
           <h2>다음 세대</h2>
           <p>다음 세대가 자라나는 곳</p>
         </div>
-        <div class="story-scene" data-story-scene></div>
+        <div class="story-scene is-pic"><img src="images/inner/nextgen-us.webp?v=1" alt="노진교회 다음 세대 아이들과 선생님들이 함께 앉은 모습을 그린 그림" width="2000" height="996" /></div>
         <!-- 주일학교 조직(2026-12-30 목사님) -->
         <div class="ng-box ng-org mt-card">
           <h3>주일학교 조직</h3>
