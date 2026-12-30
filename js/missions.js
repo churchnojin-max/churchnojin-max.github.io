@@ -27,7 +27,19 @@
   //   다만 자료에 ownerMore 가 있으면 카드는 하나로 두고, 목사님께는 같은 id 의 비공개 자료를 보인다(2026-12-29)
   const builtinOf = (id) => (window.MISSIONS_BUILTIN || {})[id];
   const isPriv = (id) => (!builtinOf(id) || !!(builtinOf(id).ownerMore && PRIV.items[id])) && (!!PRIV.items[id] || PRIV.cards.some((c) => c.id === id));
-  const getItem = (id) => (isPriv(id) ? PRIV.items[id] : DATA.items[id]) || {};
+  // 기간 공개(2026-12-30 목사님): 정한 날까지는 누구나, 그 뒤에는 로그인한 성도만. 날짜와 회원 확인은 서버 함수 mission_shared 가 한다.
+  const SHARED = {};
+  const getItem = (id) => (isPriv(id) ? PRIV.items[id] : (SHARED[id] && !SHARED[id].locked && !SHARED[id].wait ? Object.assign({}, DATA.items[id], SHARED[id]) : DATA.items[id])) || {};
+  async function loadShared(id) {
+    if (!hasSB() || isPriv(id) || !(builtinOf(id) || {}).ownerMore) return;
+    if (SHARED[id] && !SHARED[id].fail) return;
+    SHARED[id] = { wait: true };
+    try {
+      const d = await api("POST", "rpc/mission_shared", { p_id: id });
+      SHARED[id] = d && typeof d === "object" ? d : { locked: true };
+    } catch (e) { SHARED[id] = { locked: true, fail: true }; }
+    if (curId === id && !modal.hidden) render();
+  }
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const nl2br = (s) => esc(s).replace(/\n/g, "<br />");
   const hasSB = () => !!(window.SUPABASE_URL && window.SUPABASE_ANON_KEY);
@@ -188,6 +200,7 @@
   function open(id) {
     curId = id;
     plain = false;
+    loadShared(id);
     render();
     modal.hidden = false;
     document.body.style.overflow = "hidden";
@@ -237,6 +250,12 @@
 
   // 창의적 접근 지역: 자료의 glossary([[바꾼 말, 원래 말], ...])로 '한글로 풀어 보기'. 로그인한 분께만 단추가 보인다(2026-11-17)
   let plain = false;
+  function shareNote(it) {
+    const t = it.share && it.share.until ? new Date(it.share.until) : null;
+    if (!t) return "🔒 이름·얼굴만 공개";
+    const last = new Date(t.getTime() + 9 * 3600000 - 1000);
+    return Date.now() < t ? `${last.getUTCMonth() + 1}월 ${last.getUTCDate()}일까지 누구나 보기` : "로그인한 성도만 보기";
+  }
   function render(msg) {
     const card = cards.find((c) => c.dataset.mission === curId);
     if (!card) return;
@@ -254,12 +273,13 @@
     const photos = it.photos || [];
     const reports = (it.reports || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
     const empty = !it.intro && !photos.length && !reports.length;
-    const ed = canEdit;
+    const ed = canEdit && !(!isPriv(curId) && (builtinOf(curId) || {}).ownerMore);
+    const sh = (!isPriv(curId) && SHARED[curId]) || {};
     body.innerHTML = `
       <div class="ms-top">
         <div class="ms-hero${it.photo && it.photo.url ? "" : " is-empty"}">${it.photo && it.photo.url ? `<img src="${esc(it.photo.url)}" alt="${esc(name)}" />` : GLOBE}</div>
         <div class="ms-who">
-          <span class="ms-country">${esc(country)}${card.hasAttribute("data-private") ? ' <em class="ms-lock">🔒 목사님만 보기</em>' : isPriv(curId) ? ' <em class="ms-lock">🔒 이름·얼굴만 공개</em>' : ""}</span>
+          <span class="ms-country">${esc(country)}${card.hasAttribute("data-private") ? ' <em class="ms-lock">🔒 목사님만 보기</em>' : isPriv(curId) ? ` <em class="ms-lock">${shareNote(it0)}</em>` : ""}</span>
           <h3 class="ms-name">${esc(name)}</h3>
           ${ed ? `<label class="ms-btn ms-btn-sm">대표 사진 ${it.photo ? "바꾸기" : "넣기"}<input type="file" accept="image/*" data-act="photo" hidden /></label>` : ""}
           ${canPlain ? `<button type="button" class="ms-btn ms-btn-line ms-btn-sm" data-act="plain">${plain ? "원래 글로 보기" : "🔓 한글로 풀어 보기"}</button>` : ""}
@@ -270,7 +290,7 @@
       ${msg ? `<p class="ms-msg">${esc(msg)}</p>` : ""}
       <section class="ms-sec">
         <h4>사역 소개</h4>
-        ${it.intro ? `<p class="ms-intro">${nl2br(it.intro)}</p>` : `<p class="ms-wait">${empty ? "선교사님의 사역 소개와 보고를 준비하고 있습니다. 함께 기도해 주세요." : "사역 소개를 준비하고 있습니다."}</p>`}
+        ${it.intro ? `<p class="ms-intro">${nl2br(it.intro)}</p>` : `<p class="ms-wait">${sh.wait ? "불러오고 있습니다." : sh.fail ? "지금은 불러오지 못했습니다. 잠시 뒤에 다시 눌러 주세요." : sh.locked ? "사역 소개와 사진은 로그인한 성도님께 보입니다." : empty ? "선교사님의 사역 소개와 보고를 준비하고 있습니다. 함께 기도해 주세요." : "사역 소개를 준비하고 있습니다."}</p>`}
         ${ed ? `<div class="ms-edit" data-edit="intro" hidden><textarea rows="6" placeholder="사역하는 곳, 하시는 일, 기도 제목 등을 적어 주세요.">${esc(it0.intro || "")}</textarea>
           <div class="ms-row"><button type="button" class="ms-btn" data-act="save-intro">저장</button><button type="button" class="ms-btn ms-btn-line" data-act="cancel">취소</button></div></div>
           <button type="button" class="ms-btn ms-btn-line ms-btn-sm" data-act="edit-intro">사역 소개 ${it.intro ? "고치기" : "쓰기"}</button>` : ""}
@@ -290,7 +310,7 @@
             <div class="ms-rbody">${nl2br(r.body || "")}
               ${(r.photos || []).length ? `<div class="ms-gallery ms-gallery-sm">${r.photos.map((p) => `<a href="${esc(p.url)}" target="_blank" rel="noopener"><img src="${esc(p.url)}" alt="" loading="lazy" /></a>`).join("")}</div>` : ""}
               ${ed ? `<div class="ms-row"><button type="button" class="ms-btn ms-btn-line ms-btn-sm" data-act="edit-report" data-rid="${esc(r.id)}">고치기</button><button type="button" class="ms-btn ms-btn-line ms-btn-sm ms-danger" data-act="del-report" data-rid="${esc(r.id)}">지우기</button></div>` : ""}
-            </div></details>`).join("")}</div>` : `<p class="ms-wait">아직 올라온 사역 보고가 없습니다.</p>`}
+            </div></details>`).join("")}</div>` : `<p class="ms-wait">${sh.wait ? "" : sh.locked || sh.partial ? "로그인한 성도님께 보입니다." : "아직 올라온 사역 보고가 없습니다."}</p>`}
         ${ed ? `<div class="ms-edit" data-edit="report" hidden>
             <input type="hidden" name="rid" />
             <div class="ms-row"><input type="date" name="date" /><input type="text" name="title" placeholder="제목 (예: 2026년 9월 사역 보고)" /></div>
@@ -408,5 +428,5 @@
   paintCards();
   load().then(paintCards);
   checkPerm().then((ok) => { canEdit = ok; grid.classList.toggle("can-edit", ok); if (!modal.hidden) render(); });
-  window.addEventListener("church:auth", () => { checkPerm().then((ok) => { canEdit = ok; load().then(() => { paintCards(); if (!modal.hidden) render(); }); }); });
+  window.addEventListener("church:auth", () => { Object.keys(SHARED).forEach((k) => delete SHARED[k]); if (curId) loadShared(curId); checkPerm().then((ok) => { canEdit = ok; load().then(() => { paintCards(); if (!modal.hidden) render(); }); }); });
 })();
