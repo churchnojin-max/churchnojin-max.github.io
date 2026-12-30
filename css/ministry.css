@@ -34,3 +34,9 @@ ul.mt-sched li{display:flex;gap:10px}ul.mt-sched b{flex:none}
 @media (max-width:640px){.mt-cols,.mt-cards,.mt-groups{grid-template-columns:1fr}.mt-top b{padding:10px 14px;font-size:1rem}.mt-top i{width:16px}.mt-headline{flex-direction:column;align-items:flex-start}.mt-col ul{display:flex;flex-wrap:wrap;gap:4px 12px}.mt-col li{border:0;padding:2px 0}}
 .mt-name[hidden],.mt-chief[hidden],.mt-hint[hidden]{display:none}
 .mt-side h3{margin-bottom:8px}
+/* 공동의회·당회·제직회 명단: 로그인한 성도에게만 이름이 채워진다. 이름이 없으면 예전 모습 그대로 */
+.mt-top.has-names b{text-align:center;line-height:1.4}
+.mt-top small{display:block;margin-top:3px;font-size:.98rem;font-weight:600;color:#EBCF97;word-break:keep-all}
+.mt-top small[hidden]{display:none}
+@media (max-width:1100px){.mt-top.has-names{flex-direction:column}.mt-top.has-names b{width:100%;max-width:420px;box-sizing:border-box}.mt-top.has-names i{width:2px;height:12px}}
+@media (min-width:1101px) and (max-height:780px){.mt-top.has-names b{padding:7px 22px}.mt-top.has-names+.mt-cols{margin-top:13px;padding-top:13px}}

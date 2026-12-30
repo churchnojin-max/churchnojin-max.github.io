@@ -18,6 +18,7 @@
       var c = el.closest(".mt-chief"); if (c) c.hidden = !v;
     });
     if (hint) hint.hidden = !!d;
+    var top = document.querySelector(".mt-top"); if (top) top.classList.toggle("has-names", !!(d && d.top));
   }
   var turn = 0;
   function load() {
