@@ -12,31 +12,87 @@
 .mt-col li{padding:7px 0;border-top:1px solid #ecece3;font-size:1.02rem}
 .mt-col>span{font-size:.95rem;font-weight:700;color:#1A3A2F;text-decoration:underline;text-underline-offset:4px}
 .mt-col.is-self{background:#F6F4EB}
-.mt-headline{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;border-bottom:2px solid #1A3A2F;padding-bottom:14px;margin-bottom:22px}
-.mt-headline h2{margin:0 0 6px;font-family:"Gowun Batang",serif;font-size:clamp(1.7rem,3vw,2.4rem);color:#1A3A2F}
-.mt-headline p{margin:0;font-size:1.1rem;color:#3E5148;word-break:keep-all}
-.mt-chief{white-space:nowrap}.mt-chief b{color:#17251F;font-size:1.15rem;margin-left:6px}
-.mt-body{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:26px;align-items:start}
-.mt-cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
-.mt-cards li{background:#fff;border:1px solid #d9ddd2;border-radius:10px;padding:16px 18px;word-break:keep-all}
-.mt-cards h3{margin:0 0 5px;font-size:1.2rem;color:#1A3A2F}
-.mt-cards p{margin:0;font-size:1.03rem;line-height:1.6;color:#17251F}
-.mt-cards .mt-who{margin-top:7px;color:#76592a;font-weight:600;font-size:.98rem}
-.mt-cards a{display:inline-block;margin-top:9px;font-weight:700;color:#1A3A2F;text-decoration:underline;text-underline-offset:4px}
-.mt-groups{grid-template-columns:repeat(3,1fr)}
-.mt-side{background:#1A3A2F;color:#fff;border-radius:10px;padding:20px 22px}
-.mt-side h3{margin:0 0 6px;font-size:1.08rem;color:#EBCF97}
-.mt-sched{margin:0;padding:0;list-style:none}ol.mt-sched{list-style:decimal;padding-left:1.3em}
-.mt-sched li{padding:6px 0;font-size:1.02rem;word-break:keep-all}.mt-sched b{display:inline-block;min-width:7em;color:#EBCF97;font-weight:600}
-ul.mt-sched li{display:flex;gap:10px}ul.mt-sched b{flex:none}
-@media (max-width:1100px){.mt-cols{grid-template-columns:repeat(2,1fr)}.mt-body{grid-template-columns:1fr}}
-@media (max-width:900px){.mt-sec,#org{padding-top:112px}}
-@media (max-width:640px){.mt-cols,.mt-cards,.mt-groups{grid-template-columns:1fr}.mt-top b{padding:10px 14px;font-size:1rem}.mt-top i{width:16px}.mt-headline{flex-direction:column;align-items:flex-start}.mt-col ul{display:flex;flex-wrap:wrap;gap:4px 12px}.mt-col li{border:0;padding:2px 0}}
-.mt-name[hidden],.mt-chief[hidden],.mt-hint[hidden]{display:none}
-.mt-side h3{margin-bottom:8px}
+@media (max-width:1100px){.mt-cols{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:640px){.mt-cols{grid-template-columns:1fr}.mt-top b{padding:10px 14px;font-size:1rem}.mt-top i{width:16px}.mt-col ul{display:flex;flex-wrap:wrap;gap:4px 12px}.mt-col li{border:0;padding:2px 0}}
 /* 공동의회·당회·제직회 명단: 로그인한 성도에게만 이름이 채워진다. 이름이 없으면 예전 모습 그대로 */
 .mt-top.has-names b{text-align:center;line-height:1.4}
 .mt-top small{display:block;margin-top:3px;font-size:.98rem;font-weight:600;color:#EBCF97;word-break:keep-all}
 .mt-top small[hidden]{display:none}
 @media (max-width:1100px){.mt-top.has-names{flex-direction:column}.mt-top.has-names b{width:100%;max-width:420px;box-sizing:border-box}.mt-top.has-names i{width:2px;height:12px}}
 @media (min-width:1101px) and (max-height:780px){.mt-top.has-names b{padding:7px 22px}.mt-top.has-names+.mt-cols{margin-top:13px;padding-top:13px}}
+/* == 3판 == */
+/* 부서 칸(2026-12-30 목사님): 부서 이름은 진한 띠, 맡은 일은 조각, 섬기는 분은 직책과 이름을 줄마다 */
+.mt-name[hidden],.mt-chief[hidden],.mt-hint[hidden],.mt-who[hidden]{display:none}
+.mt-headline{margin-bottom:18px}
+.mt-headline h2{margin:0 0 4px;font-family:"Gowun Batang",serif;font-size:clamp(1.8rem,3vw,2.4rem);color:#1A3A2F}
+.mt-headline p{margin:0;font-size:1.1rem;color:#3E5148;word-break:keep-all}
+.mt-two{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+.mt-two.has-side,.mt-two.has-chief{grid-template-columns:236px minmax(0,1fr)}
+.mt-two:not(.has-side):not(.has-chief) .mt-left{display:none}
+.mt-left{display:grid;gap:16px}
+.mt-chief{background:#fff;border:1px solid #cfd6cb;border-radius:12px;overflow:hidden;box-shadow:0 3px 12px rgba(26,58,47,.07)}
+.mt-chief p{margin:0;text-align:center;background:#1A3A2F;border-top:3px solid #BFA06C;padding:9px 8px 11px}
+.mt-chief p span{display:block;color:#EBCF97;font-weight:700;font-size:.98rem}
+.mt-chief p b{color:#fff;font-size:1.2rem}
+.mt-photo{aspect-ratio:1/1.08;background:#EEF1EA;display:grid;place-items:center;color:#5a665f;font-size:1rem;overflow:hidden}
+.mt-photo[hidden]{display:none}
+.mt-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.mt-photo.is-wide{aspect-ratio:3/2;border-radius:8px;width:100%}
+.mt-cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.mt-card{background:#fff;border:1px solid #cfd6cb;border-radius:12px;overflow:hidden;word-break:keep-all;box-shadow:0 3px 12px rgba(26,58,47,.07);text-align:left}
+.mt-card>h3{margin:0;background:#1A3A2F;color:#fff;font-family:inherit;font-size:1.2rem;font-weight:700;padding:10px 18px;border-left:6px solid #BFA06C}
+.mt-in{padding:14px 18px 16px}
+.mt-cards.col2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mt-groups{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:stretch}
+.mt-groups figure{margin:0;align-self:start;background:#fff;padding:10px;border:1px solid #cfd6cb;border-radius:14px;box-shadow:0 6px 20px rgba(26,58,47,.12)}
+.mt-groups img{display:block;width:100%;height:auto;border-radius:8px}
+.mt-groups ul{list-style:none;margin:0;padding:0;display:grid;gap:14px;grid-auto-rows:1fr}
+
+.mt-left .mt-sched li{flex-wrap:wrap;gap:0 10px}.mt-left .mt-sched b{min-width:0}
+.mt-jobs{margin:0;display:flex;flex-wrap:wrap;gap:6px}
+.mt-jobs span{background:#E9F0EA;color:#1A3A2F;border-radius:6px;padding:3px 9px;font-size:.98rem;line-height:1.5}
+.mt-who{margin:12px 0 0;border-top:1px solid #dfe4da}
+.mt-who>div{display:grid;grid-template-columns:3.4em 1fr;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid #ecefe8}
+.mt-who>div:last-child{border-bottom:0;padding-bottom:0}
+.mt-who dt{margin:0;color:#76592a;font-weight:700;font-size:1rem}
+.mt-who dd{margin:0;color:#17251F;font-weight:700;font-size:1.1rem;line-height:1.5}
+.mt-who dd span{display:inline-block;margin-right:14px;white-space:nowrap}
+#serve .mt-who>div{grid-template-columns:5.4em 1fr}
+.mt-who dd small{display:inline-block;font-size:.92rem;font-weight:500;color:#5a665f}
+.mt-in>a,.mt-txt>a{display:inline-block;margin-top:12px;font-weight:700;color:#1A3A2F;text-decoration:underline;text-underline-offset:4px}
+.mt-say{margin:0;font-size:1.08rem;line-height:1.7;color:#17251F}
+.mt-plan{background:#FBF7EC;border-color:#d9c79f}
+.mt-plan>h3{background:#BFA06C;color:#1d1505;border-left-color:#1A3A2F}
+.mt-sched{list-style:none;margin:0;padding:0}
+.mt-sched li{display:flex;gap:12px;align-items:baseline;padding:6px 0;border-bottom:1px solid #ece1c6;font-size:1.05rem;color:#17251F}
+.mt-sched li:last-child{border-bottom:0}
+.mt-sched b{flex:none;min-width:8.6em;color:#76592a;font-weight:700;white-space:nowrap}
+.is-todo .mt-sched li::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:#BFA06C;transform:translateY(-2px)}
+.is-step .mt-sched b{min-width:0;width:28px;height:28px;border-radius:50%;background:#1A3A2F;color:#fff;display:grid;place-items:center}
+/* 환경 개선 계획: 큰 이름 + 자세한 일 */
+.mt-sched .x{display:block}.is-todo .mt-sched li{display:block;padding:9px 0}.is-todo .mt-sched li::before{display:none}.is-todo .mt-sched b{display:block;color:#1A3A2F;font-size:1.12rem;white-space:normal}.is-todo .mt-sched span{color:#5a4a26}
+/* 재정 청구 순서: 번호가 이어지는 흐름 */
+.is-step .mt-sched li{border:0;align-items:center}
+.is-step .mt-sched b{width:34px;height:34px;font-size:1.05rem}
+@media (min-width:901px){.mt-cards>.mt-plan{grid-column:1/-1}
+#worship-edu .mt-cards>.mt-plan{grid-column:1}#worship-edu .mt-cards>li:nth-child(4){grid-row:2/span 2;grid-column:2}
+#worship-edu .mt-plan .mt-sched{display:grid;grid-template-rows:repeat(3,auto);grid-auto-flow:column;justify-content:space-between;gap:0 16px}#worship-edu .mt-plan .mt-sched li{border:0;gap:9px;white-space:nowrap;padding:5px 0}#worship-edu .mt-plan .mt-sched b{min-width:0}
+.is-todo .mt-sched{display:grid;grid-template-columns:repeat(3,1fr);gap:0 14px}.is-todo .mt-sched li{border-bottom:0;border-left:3px solid #BFA06C;padding:4px 0 4px 12px}
+.is-step .mt-sched{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.is-step .mt-sched li{position:relative;flex-direction:column;text-align:center;gap:7px;padding:4px 0}.is-step .mt-sched li+li::before{content:"";position:absolute;top:20px;right:calc(50% + 24px);width:calc(100% - 38px);height:2px;background:#BFA06C}
+#worship-edu .mt-cards{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}#worship-edu .mt-two:not(.has-chief) .mt-left{display:block;order:2}
+#finance .mt-cards{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#finance .mt-cards>li:first-child{grid-row:span 2}
+.is-choir .mt-in{display:flex;gap:18px}.is-choir .mt-txt{flex:1;min-width:0}.is-choir .mt-photo{flex:0 0 50%;align-self:flex-start}}
+@media (min-width:901px){#worship-edu .mt-cards>li:first-child .mt-who:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:0 16px}#worship-edu .mt-cards>li:first-child .mt-who>div{border-bottom:0}#worship-edu .mt-headline{margin-bottom:12px;display:flex;align-items:baseline;gap:16px}#worship-edu .mt-in{padding:11px 18px 12px}#worship-edu .mt-who>div{padding:4px 0}#worship-edu .mt-who{margin-top:9px}#worship-edu .mt-cards,#worship-edu .mt-two,#worship-edu .mt-left{gap:12px}#worship-edu .mt-plan .mt-sched li{padding:3px 0}#worship-edu .is-choir .mt-photo{flex-basis:46%}}
+@media (min-width:901px) and (max-height:800px){.mt-headline{margin-bottom:10px;display:flex;align-items:baseline;gap:16px}.mt-two,.mt-left,.mt-cards{gap:11px}.mt-two.has-side,.mt-two.has-chief{grid-template-columns:206px minmax(0,1fr)}.mt-chief p{padding:5px 8px 7px}.mt-chief p b{font-size:1.1rem}.mt-card>h3{padding:5px 14px;font-size:1.1rem}.mt-in{padding:9px 14px 10px}.mt-jobs{gap:4px}.mt-jobs span{font-size:.92rem;padding:1px 7px}.mt-who{margin-top:7px}.mt-who>div{padding:2px 0}.mt-who dd{font-size:1.03rem}.mt-who dt{font-size:.95rem}.mt-in>a,.mt-txt>a{margin-top:5px;font-size:.96rem}.mt-sched li{padding:2px 0;font-size:.98rem}#worship-edu .mt-in{padding:7px 14px 8px}#worship-edu .mt-who>div{padding:1px 0}#worship-edu .mt-who{margin-top:5px}#worship-edu .mt-headline{margin-bottom:8px}#worship-edu .mt-cards,#worship-edu .mt-two,#worship-edu .mt-left{gap:9px}#worship-edu .is-choir .mt-photo{flex-basis:36%}#worship-edu .mt-plan .mt-sched li{padding:1px 0}.mt-left .mt-sched li{font-size:.94rem}.mt-groups ul{gap:10px}.mt-say{font-size:1rem;line-height:1.5}.is-todo .mt-sched b{font-size:1.02rem}}
+@media (max-width:900px){.mt-sec,#org{padding-top:112px}.mt-two.mt-two{grid-template-columns:minmax(0,1fr)}.mt-left.mt-left.mt-left{display:contents}.mt-left .mt-plan{order:3}.mt-left>.mt-card:not(.mt-plan){order:2}.mt-groups{grid-template-columns:minmax(0,1fr)}.mt-cards,.mt-cards.col2{grid-template-columns:minmax(0,1fr)}.mt-chief:not([hidden]){display:grid;grid-template-columns:132px 1fr}.mt-chief p{border-top:0;border-left:3px solid #BFA06C;display:grid;align-content:center}.is-choir .mt-photo{margin-top:14px}}
+/* 한눈에 보는 우리 교회: 위원회 이름도 같은 띠 */
+.mt-col.mt-col{padding:0 0 14px;overflow:hidden;border-color:#cfd6cb;box-shadow:0 3px 12px rgba(26,58,47,.07)}
+.mt-col strong{display:block;background:#1A3A2F;color:#fff;padding:11px 16px;border-bottom:3px solid #BFA06C}
+.mt-col.is-self strong{background:#BFA06C;color:#1d1505;border-bottom-color:#1A3A2F}
+.mt-col em{margin:10px 16px 8px;color:#17251F;font-weight:700}
+.mt-col em.mt-name::before{content:"위원장 ";color:#76592a}
+.mt-col ul{margin:0 16px 10px}.mt-col strong+em[hidden]+ul{margin-top:8px}.mt-col li:first-child{border-top:0}.mt-col>span{margin:0 16px}
+/* 다음 세대 화면(story.html) 주일학교 조직: 같은 띠 모양 */
+.ng-org.ng-org{padding:0!important;overflow:hidden}
+.ng-org .mt-who{margin-top:0;border-top:0}
+.ng-org .mt-who>div{grid-template-columns:4.2em 1fr;padding:9px 0}

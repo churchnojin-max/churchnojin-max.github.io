@@ -17,6 +17,29 @@
       el.textContent = v; el.hidden = !v;
       var c = el.closest(".mt-chief"); if (c) c.hidden = !v;
     });
+    // 부서마다 섬기는 분: 직책 | 이름 (자료 모양: dept.<위원회>[부서차례] = [{r:직책, n:[이름..], m:덧붙임}])
+    document.querySelectorAll(".mt-who[data-d]").forEach(function (el) {
+      var p = el.dataset.d.split("."), list = (d && d.dept && d.dept[p[0]] && d.dept[p[0]][p[1]]) || [];
+      el.textContent = "";
+      list.forEach(function (w) {
+        var row = el.appendChild(document.createElement("div"));
+        row.appendChild(document.createElement("dt")).textContent = w.r;
+        var dd = row.appendChild(document.createElement("dd"));
+        w.n.forEach(function (n) { dd.appendChild(document.createElement("span")).textContent = n; });
+        if (w.m) dd.appendChild(document.createElement("small")).textContent = w.m;
+      });
+      el.hidden = !list.length;
+    });
+    // 사진: photo.<자리> = data:image… (로그인한 성도에게만 내려옴). 없으면 '사진 준비 중'
+    document.querySelectorAll(".mt-photo[data-p]").forEach(function (el) {
+      var src = d && d.photo && d.photo[el.dataset.p];
+      el.textContent = "";
+      if (typeof src === "string" && /^data:image\/(webp|jpeg|png);base64,/.test(src)) {
+        var im = el.appendChild(document.createElement("img")); im.src = src; im.alt = el.dataset.alt || "";
+      } else el.textContent = "사진 준비 중";
+      el.hidden = !d;
+    });
+    document.querySelectorAll(".mt-two").forEach(function (el) { el.classList.toggle("has-chief", !!d); });
     if (hint) hint.hidden = !!d;
     var top = document.querySelector(".mt-top"); if (top) top.classList.toggle("has-names", !!(d && d.top));
   }
