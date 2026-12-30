@@ -1,4 +1,4 @@
-/* 위 메뉴의 큰 항목(메인화면·예배와 말씀·공동체와 양육·선교와 사역·교회 안내·행정) 사이를 옮겨 갈 때
+/* 위 메뉴의 큰 항목(메인화면·예배와 말씀·위원회별 사역·교회 안내·행정) 사이를 옮겨 갈 때
    화면이 옆으로 밀려 지나가게 한다. 메뉴에서 오른쪽 항목으로 가면 새 화면이 오른쪽에서, 왼쪽 항목으로 가면 왼쪽에서 들어온다.
    브라우저의 '화면 전환(View Transitions)' 기능을 쓴다 — 크롬·엣지·삼성인터넷·최신 사파리에서 동작하고,
    지원하지 않는 브라우저에서는 지금처럼 바로 바뀔 뿐이라 문제 없다. 페이지를 더 무겁게 하지 않는다.
@@ -13,7 +13,7 @@
 })();
 
 (function () {
-  var ORDER = ["index.html", "word.html", "story.html", "world.html", "welcome.html", "office.html"];
+  var ORDER = ["index.html", "word.html", "ministry.html", "welcome.html", "office.html"];
   function idx(u) {
     try {
       var p = new URL(u, location.href);
@@ -45,8 +45,8 @@
    가로로 움직이는 칸(표·가로 목록·사진 넘기기), 팝업·메뉴가 열려 있을 때, 글을 고르는 중, 화면을 확대해 둔 때,
    화면 맨 가장자리(휴대폰 '뒤로 가기' 손짓 자리)에서 시작한 손짓에는 반응하지 않는다. 마우스로는 동작하지 않는다. */
 (function () {
-  var ORDER = ["index.html", "word.html", "story.html", "world.html", "welcome.html", "office.html"];
-  var NAMES = ["메인화면", "예배와 말씀", "공동체와 양육", "선교와 사역", "교회 안내", "행정"];
+  var ORDER = ["index.html", "word.html", "ministry.html", "welcome.html", "office.html"];
+  var NAMES = ["메인화면", "예배와 말씀", "위원회별 사역", "교회 안내", "행정"];
   var here = ORDER.indexOf(location.pathname.split("/").pop() || "index.html");
   if (here < 0) return;
   var EDGE = 22;

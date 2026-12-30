@@ -3,7 +3,7 @@
    헤더(5대메뉴)·푸터·설치배너 주입 + 스크롤/모바일메뉴 + PWA/푸시
    ============================================================ */
 (function () {
-  // 위 메뉴 순서(2026-09-29 목사님 지정): 메인화면으로 · 예배와 말씀 · 공동체와 양육 · 선교와 사역 · 교회 안내 · 행정
+  // 위 메뉴 순서(2026-09-29 목사님 지정): 메인화면으로 · 예배와 말씀 · 위원회별 사역 · 자치기관 · 교회 안내 · 행정
   const NAV = [
     { href: "word.html", label: "예배와 말씀", sub: [
       { href: "word.html#sermon", label: "이번 주 말씀" },
@@ -13,15 +13,16 @@
       { href: "word.html#qt", label: "매일 말씀 묵상" },
       { href: "word.html#song", label: "이달의 찬양" },
     ] },
-    // 삶의 질문(story.html#qna)은 2026-09-29 숨김 — 다시 쓰려면 story.html 의 hidden 을 지우고 여기에 다시 넣는다
-    { href: "story.html", label: "공동체와 양육", sub: [
-      { href: "district.html", label: "교구사역" },
-      { href: "story.html#communities", label: "다음 세대" },
-      { href: "story.html#groups", label: "전도회" },
+    // 위원회별 사역·자치기관(2026-12-30 목사님): 「공동체와 양육」「선교와 사역」 자리. 교구사역·다음 세대·선교 화면은 위원회의 부서 칸에서 들어간다
+    { href: "ministry.html", label: "위원회별 사역", sub: [
+      { href: "ministry.html#org", label: "한눈에 보는 우리 교회" },
+      { href: "ministry.html#worship-edu", label: "예배·교육위원회" },
+      { href: "ministry.html#serve", label: "섬김위원회" },
+      { href: "ministry.html#facility", label: "시설관리위원회" },
+      { href: "ministry.html#finance", label: "재정부" },
     ] },
-    { href: "world.html", label: "선교와 사역", sub: [
-      { href: "world.html#mission", label: "선교" },
-      { href: "world.html#local", label: "지역 연합사역" },
+    { href: "ministry.html#groups", label: "자치기관", sub: [
+      { href: "ministry.html#groups", label: "남전도회 · 여전도회 · 엘림회" },
     ] },
     { href: "welcome.html", label: "교회 안내", sub: [
       // 예배 안내를 맨 앞으로(2026-12-09 목사님)
@@ -79,7 +80,7 @@
   // 아래 페이지들은 컴퓨터(마우스)에서 휠을 굴리면 한 화면씩 넘어간다(css: html.snap-page).
   // 휴대폰·태블릿에서는 css 쪽 조건(화면 폭·마우스 여부)에 걸려 평소처럼 자유롭게 내려간다.
   // 첫 화면·교회 안내(새 판, 2026-12-16)는 구역 높이가 제각각이라 한 화면씩 넘기면 빈 곳이 크게 생겨 뺌 (2026-12-19 목사님 「홈페이지가 꼬였다」)
-  const SNAP_PAGES = ["index.html", "welcome.html", "word.html", "story.html", "world.html", "office.html"];   // 12/20 목사님 「다 살려놔」로 첫 화면·교회 안내 다시 넣음
+  const SNAP_PAGES = ["index.html", "welcome.html", "word.html", "story.html", "world.html", "office.html", "ministry.html"];   // 12/20 목사님 「다 살려놔」로 첫 화면·교회 안내 다시 넣음
   if (SNAP_PAGES.indexOf(path) !== -1) {
     const root = document.documentElement;
     root.classList.add("snap-page");
@@ -229,7 +230,9 @@
       </div>`;
   // footerOnly 항목(사이트맵)은 상단 메뉴를 4개로 간소하게 유지하기 위해 상단에서는 뺀다(푸터에는 남음).
   const navLinks = homeLink + NAV.filter((n) => !n.footerOnly).map((n) => {
-    const active = path === n.href.split("#")[0] ? ' class="active"' : "";
+    // 위원회별 사역과 자치기관은 같은 화면이라 앞의 것만, 부서에서 들어간 화면(교구사역·다음 세대·선교)도 위원회별 사역으로 표시
+    const at = ["story.html", "world.html", "district.html"].indexOf(path) >= 0 ? "ministry.html" : path;
+    const active = NAV.find((m) => m.href.split("#")[0] === at) === n ? ' class="active"' : "";
     const admAttr = n.adminOnly ? ' id="navAdmin" style="display:none"' : (n.memberOnly ? ' id="navMember" style="display:none"' : "");
     if (!n.sub) return `<div class="nav-item"${admAttr}><a href="${n.href}"${active}>${n.label}</a></div>`;
     const subs = n.sub.map((s) => `<a href="${s.href}"${s.perm ? ` data-perm="${s.perm}" hidden` : ""}>${s.label}</a>`).join("");
@@ -649,7 +652,7 @@
   const GUIDE = [
     { ic: '<span class="sg-swipe"><span class="sg-hand">👆</span></span>', t: "옆으로 밀면 다음 화면",
       d: "손가락으로 화면을 <b>왼쪽으로 밀면 다음 메뉴</b>, <b>오른쪽으로 밀면 앞 메뉴</b>로 넘어갑니다.",
-      s: "첫 화면 → 예배와 말씀 → 공동체와 양육 → 선교와 사역 → 교회 안내" },
+      s: "첫 화면 → 예배와 말씀 → 위원회별 사역 → 교회 안내 → 행정" },
     { ic: `<span class="sg-bar"><b>${CH_NAME}</b><i>가+</i><em>☰</em></span>`, t: "메뉴로 바로가기",
       d: "오른쪽 위 <b>☰ 단추</b>를 누르면 메뉴가 열립니다. 가고 싶은 곳을 누르면 바로 갑니다.", s: "" },
     { ic: '<span class="sg-back">◁</span>', t: "돌아가기",
