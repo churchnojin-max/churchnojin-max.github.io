@@ -97,7 +97,6 @@ html:not(:has(#home)) .page-hero.of-hero .ph-toc.ph-toc.ph-toc { background: rgb
 @media (max-width: 1024px) {
   .of-wrap { grid-template-columns: minmax(0, 1fr); gap: 34px; }
   .of-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .of-notice .nt-wrap { max-height: none; }
   html:not(:has(#home)) .page-hero.of-hero { padding-bottom: 44px;
     background-image:
       radial-gradient(130% 46% at 96% 16%, rgba(191,160,108,.85) 0%, rgba(191,160,108,.35) 40%, rgba(191,160,108,0) 74%),
@@ -105,6 +104,8 @@ html:not(:has(#home)) .page-hero.of-hero .ph-toc.ph-toc.ph-toc { background: rgb
       linear-gradient(160deg, #10241D 0%, #1A3A2F 50%, #2E6B4E 100%); }
 }
 @media (max-width: 1024px) { .of-sky circle { display: none; } }
+/* 휴대폰·태블릿: 공지 위를 손가락으로 밀어도 화면이 올라가게 — 상자 안에서만 굴리는 것은 컴퓨터만 (2026-12-30 목사님) */
+@media (max-width: 1024px), (hover: none) { .of-notice .nt-wrap { max-height: none; overflow: visible; overscroll-behavior: auto; } }
 @media (max-width: 600px) {
   .of-title { gap: 14px; margin-bottom: 12px; }
   .of-notice { padding: 24px 20px 18px; border-radius: 18px; }
