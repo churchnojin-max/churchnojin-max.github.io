@@ -3,7 +3,7 @@
    0시 전에 열어 둔 화면에는 갑자기 끼어들지 않는다 — 송구영신 실시간 예배를 보고 있을 수 있어서.
    성탄 인사(christmas-popup.js)와 같은 틀. 다른 두 팝업이 기다리는 표시(NJ_XMAS_OPEN)와 모양 이름(xm-)을 그대로 쓴다.
    컴퓨터는 왼쪽에 크게, 휴대폰은 이것을 닫으면 이어서. 한 번 접속할 때 한 번만 뜬다. ★ index.html 에서 두 팝업보다 먼저 있어야 한다.
-   그림 만들기: D:\클코저장소\새해인사_2027\일곱째판_겨울\만들기_겨울.py */
+   그림 만들기: D:\클코저장소\새해인사_2027\아홉째판_현대마을\만들기_현대마을.py */
 (function () {
   var START = Date.UTC(2026, 11, 31, 15, 0, 0), END = Date.UTC(2027, 0, 3, 15, 0, 0), KEY = "nojin_newyear2027", today = new Date().toLocaleDateString("ko-KR");
   if (Date.now() < START || Date.now() >= END) return;
@@ -22,7 +22,7 @@
     if (Date.now() >= END) { window.NJ_XMAS_OPEN = false; return; }
     var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
     var ov = document.createElement("div"); ov.className = "xm-ov";
-    ov.innerHTML = '<div class="xm-card" role="dialog" aria-label="새해 인사"><img src="images/popup/newyear-greeting-2027.webp?v=2" width="1080" height="1339" alt="빛 가운데 거하는 복된 새해 되세요. 빛을 우리 마음에 비추셨느니라 (고린도후서 4:6). 노진교회 담임목사 손병민">' +
+    ov.innerHTML = '<div class="xm-card" role="dialog" aria-label="새해 인사"><img src="images/popup/newyear-greeting-2027.webp?v=3" width="1080" height="1339" alt="빛 가운데 거하는 복된 새해 되세요. 빛을 우리 마음에 비추셨느니라 (고린도후서 4:6). 노진교회 담임목사 손병민">' +
       '<button type="button" class="xm-x" aria-label="닫기">×</button><div class="xm-foot"><label><input type="checkbox"> 오늘 하루 보지 않기</label><button type="button" class="xm-close">닫기</button></div></div>';
     ov.addEventListener("click", function (e) {
       if (e.target !== ov && !e.target.matches(".xm-x,.xm-close")) return;
