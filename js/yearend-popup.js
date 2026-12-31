@@ -34,7 +34,7 @@
     ".ye-foot label{color:#e8e0c6;cursor:pointer;display:flex;align-items:center;gap:6px}" +
     "@media (min-width:1025px){.ye-ov{inset:auto;right:24px;bottom:24px;top:auto;left:auto;padding:0;background:none;display:block;overflow:visible}.ye-card{width:340px;max-height:calc(100vh - 110px)}.ye-top{height:202px;padding-top:32px}}" +
     ".ye-foot button{border:0;border-radius:20px;padding:9px 20px;background:#d6ba78;color:#1a2f1e;font-weight:700;cursor:pointer}" +
-    (EVE ? ".ye-card .ye-top{height:192px;padding-top:30px}.ye-card .ye-body{padding-top:18px}.ye-card .ye-row{padding:7px 0}.ye-card .ye-note{margin-top:10px}.ye-card .ye-sub{margin-bottom:10px}@media (min-width:1025px){.ye-card .ye-top{height:176px;padding-top:22px}}" : "");
+    (EVE ? ".ye-live{display:block;margin-top:3px;min-height:36px;padding:0 16px;border:0;border-radius:18px;background:#C62828;color:#fff;font:700 .92rem 'Noto Sans KR',sans-serif;cursor:pointer}.ye-card .ye-top{height:192px;padding-top:30px}.ye-card .ye-body{padding-top:18px}.ye-card .ye-row{padding:7px 0}.ye-card .ye-note{margin-top:10px}.ye-card .ye-sub{margin-bottom:10px}@media (min-width:1025px){.ye-card .ye-top{height:176px;padding-top:22px}}" : "");
 
   function row(d, t, s) {
     return '<div class="ye-row"><div class="ye-d">' + d + '</div><div class="ye-t">' + t + (s ? '<small>' + s + '</small>' : '') + '</div></div>';
@@ -49,7 +49,7 @@
     ov.innerHTML = '<div class="ye-card" role="dialog" aria-label="새해 사역 일정">' + snow +
       '<button class="ye-x" aria-label="닫기">×</button><div class="ye-top"><b>2027</b><span>하나님의 은혜로<br>새해를 시작합니다</span></div>' +
       '<div class="ye-body"><h2>' + (EVE ? '연말·새해 사역 일정' : '새해 사역 일정') + '</h2><div class="ye-sub">대한예수교장로회 노진교회</div>' +
-      (EVE ? row("12/31(목)", "송구영신 예배", "오후 11시 · 기도카드 지참") : "") +
+      (EVE ? row('12/31(목)' + (window.SpecialLive ? '<button type="button" class="ye-live">참석하기</button>' : ''), "송구영신 예배", "오후 11시 · 기도카드 지참") : "") +
       row("1/3(주일)", "제직회") +
       row("1/4(월)~8(금)", "여전도회 특별새벽기도회", "오전 5시 30분") +
       row("1/10(주일)", "예산공동의회", "오전예배 후") +
@@ -62,6 +62,7 @@
       ov.remove();
     }
     ov.addEventListener("click", function (e) {
+      if (e.target.classList.contains("ye-live")) return window.SpecialLive.open();
       if (e.target === ov || e.target.classList.contains("ye-x") || e.target.classList.contains("ye-close")) close();
     });
     document.body.appendChild(ov);

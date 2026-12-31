@@ -1,10 +1,11 @@
 /* 첫 화면 '실시간 예배' 칸 — 주일이 아닌 날(성탄절·송구영신예배)에만 (2026-12-24 목사님: "그날만 뜨고 지나면 사라지도록")
    날짜·시각은 js/live-status.js 의 SPECIAL 한 곳에. 방송 여부는 LiveStatus(사무실 PC 가 2분마다 유튜브 확인)가 알려 준다.
    누르면 그 자리에서 큰 창으로 예배 영상이 열린다.
-   12/25 목사님: "링크 활성화해, 눈에 잘 안 띄니 깜빡깜빡" → 단추는 아침부터 눌리고(방송 전이면 기다리는 화면 → 시작하면 저절로 영상), 마치기 전까지 칸이 깜빡인다. */
+   12/25 목사님: "링크 활성화해, 눈에 잘 안 띄니 깜빡깜빡" → 단추는 아침부터 눌리고(방송 전이면 기다리는 화면 → 시작하면 저절로 영상), 마치기 전까지 칸이 깜빡인다.
+   12/31 목사님: 「송구영신예배 참석하기」 → 단추 이름을 「참석하기」로, 12/29 새 첫 화면(.ny-hero)에도 자리를 잡아 줌. 사역 일정 팝업의 단추도 window.SpecialLive.open 을 부른다. */
 (function () {
   "use strict";
-  var LS = window.LiveStatus, host = document.querySelector(".hero-headline");
+  var LS = window.LiveStatus, host = document.querySelector(".hero-headline") || document.querySelector(".ny-hero .hero-stage");
   if (!LS || !LS.special || !host) return;
   var CH = "UCYlesUmTrHecsHYmQNFYY1A", MIN = 60000, card = null, st = { live: false }, wasLive = false, key = "", refresh = null;
   var css = ".sl-card{display:flex;align-items:center;gap:14px;width:min(520px,100%);margin:0 auto 14px;padding:12px 12px 12px 20px;border-radius:16px;background:#FFFDF8;color:#1A3A2F;box-shadow:0 10px 30px rgba(0,0,0,.35);text-align:left;box-sizing:border-box;font-family:'Noto Sans KR',sans-serif}" +
@@ -13,6 +14,14 @@
     ".sl-card.on .sl-go{background:#B3261E}.sl-card.on .sl-tx span{color:#B3261E;font-weight:700}" +
     ".sl-dot{display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%;background:#e02b20;animation:slB 1.5s infinite}@keyframes slB{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.sl-dot{animation:none}}" +
     "@media (max-width:760px){.sl-card{padding:10px 10px 10px 16px;gap:10px;margin-bottom:10px}.sl-tx b{font-size:1rem}.sl-tx span{font-size:.84rem}.sl-go{padding:0 15px;font-size:.92rem}.sl-card~.nj-hero-info{display:none}}@media (min-width:761px) and (max-height:760px){.sl-card{margin-top:16px;margin-bottom:8px}}" +
+    // 새 첫 화면: 컴퓨터는 아래 줄 바로 위 왼쪽(알림창에 가리지 않는 자리), 휴대폰은 설교 칸 바로 위
+    ".sl-card{cursor:pointer}.sl-card .sl-go{white-space:nowrap}.ny-hero .sl-card{position:relative;z-index:2}.ny-hero .sl-card .sl-tx b{font-size:1.3rem}.ny-hero .sl-card .sl-go{font-size:1.08rem}" +
+    "@media (min-width:1025px){.ny-hero .sl-card{position:absolute;left:32px;bottom:140px;margin:0;width:min(500px,calc(100vw - 830px))}}" +
+    "@media (max-width:1024px){.ny-hero .sl-card{margin:auto auto 16px;width:min(520px,calc(100% - 32px))}body#top.nj .ny-hero .sl-card~.hero-sermon-banner{margin-top:0!important}}" +
+    "@media (min-width:901px) and (max-width:1024px){.ny-hero .sl-card{position:absolute;left:50%;bottom:160px;margin:0;transform:translateX(-50%);width:min(340px,34vw);z-index:3}.ny-hero .sl-more{display:none}}" +
+    // 휴대폰·태블릿: 칸이 있는 동안만 큰 글씨를 조금 위로(칸이 글씨를 덮지 않게)
+    "@media (max-width:760px){.sl-more{display:none}.ny-hero .sl-card{width:calc(100% - 16px)}}" +
+    "@media (max-width:900px){.ny-hero:has(.sl-card) .lt{--v:min(calc(88vw/var(--last)),calc((100vh - 490px)/(2.6*var(--hh))));top:calc(50vh - 152px)}}@media (min-width:600px) and (max-width:900px){.ny-hero:has(.sl-card) .lt{--v:min(calc(80vw/var(--last)),calc((100vh - 620px)/(2.6*var(--hh))))}}" +
     // 1.4초에 한 번 부드럽게(빛에 예민한 분도 괜찮은 빠르기)
     ".sl-card.bl{animation:slC 1.4s ease-in-out infinite}.sl-card.bl .sl-go{background:#C62828;animation:slG 1.4s ease-in-out infinite}@keyframes slC{0%,100%{background:#FFFDF8;box-shadow:0 0 0 3px #F2B632,0 10px 30px rgba(0,0,0,.35)}50%{background:#FFE9A8;box-shadow:0 0 0 7px #FFD35A,0 0 34px 10px rgba(255,205,80,.75)}}@keyframes slG{0%,100%{background:#C62828}50%{background:#8E1414}}" +
     ".sl-wt{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px;box-sizing:border-box;background:#1A3A2F;color:#FFFDF8;text-align:center;word-break:keep-all;line-height:1.5}.sl-wt b{font-size:clamp(1.2rem,3.4vw,2.2rem)}.sl-wt span{font-size:clamp(.92rem,1.8vw,1.25rem)}" +
@@ -49,13 +58,14 @@
     if (!card) {
       if (!document.getElementById("slCss")) { var c = document.createElement("style"); c.id = "slCss"; c.textContent = css; document.head.appendChild(c); }
       card = document.createElement("section"); card.className = "sl-card"; card.setAttribute("aria-label", "실시간 예배"); host.insertBefore(card, host.firstChild);
-      card.addEventListener("click", function (e) { if (e.target.closest("button.sl-go")) open(); });
+      card.addEventListener("click", function (e) { if (!e.target.closest("a") && key.slice(-3) !== "end") open(); });
     }
     card.className = "sl-card" + (mode === "live" ? " on" : "") + (mode === "end" ? "" : " bl");
-    var tx = { live: '<i class="sl-dot"></i>지금 실시간 방송 중', soon: "곧 " + s.when + "에 시작합니다", wait: "오늘 " + s.when + ", 여기서 함께 드립니다", end: "예배를 마쳤습니다" }[mode];
+    var tx = { live: '<i class="sl-dot"></i>지금 실시간 방송 중', soon: "곧 " + s.when + "에 시작합니다", wait: "오늘 " + s.when + '<i class="sl-more" style="font-style:normal">, 여기서 함께 드립니다</i>', end: "예배를 마쳤습니다" }[mode];
     card.innerHTML = '<div class="sl-tx"><b>' + s.name + "</b><span>" + tx + "</span></div>" +
-      (mode === "live" ? '<button type="button" class="sl-go">실시간 예배</button>' : mode !== "end" ? '<button type="button" class="sl-go">예배 드리기</button>' : '<a class="sl-go" style="display:flex;align-items:center;text-decoration:none" href="https://www.youtube.com/channel/' + CH + '/streams" target="_blank" rel="noopener">다시 보기</a>');
+      (mode === "live" ? '<button type="button" class="sl-go">참석하기</button>' : mode !== "end" ? '<button type="button" class="sl-go">참석하기</button>' : '<a class="sl-go" style="display:flex;align-items:center;text-decoration:none" href="https://www.youtube.com/channel/' + CH + '/streams" target="_blank" rel="noopener">다시 보기</a>');
   }
   function tick() { paint(); if (LS.special()) LS.get().then(function (x) { st = x; if (x.live) wasLive = true; paint(); if (refresh) refresh(); }); }
+  window.SpecialLive = { open: open };
   tick(); setInterval(tick, 30000);
 })();
