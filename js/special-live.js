@@ -21,7 +21,13 @@
     "@media (min-width:901px) and (max-width:1024px){.ny-hero .sl-card{position:absolute;left:50%;bottom:160px;margin:0;transform:translateX(-50%);width:min(340px,34vw);z-index:3}.ny-hero .sl-more{display:none}}" +
     // 휴대폰·태블릿: 칸이 있는 동안만 큰 글씨를 조금 위로(칸이 글씨를 덮지 않게)
     "@media (max-width:760px){.sl-more{display:none}.ny-hero .sl-card{width:calc(100% - 16px)}}" +
-    "@media (max-width:900px){.ny-hero:has(.sl-card) .lt{--v:min(calc(88vw/var(--last)),calc((100vh - 490px)/(2.6*var(--hh))));top:calc(50vh - 152px)}}@media (min-width:600px) and (max-width:900px){.ny-hero:has(.sl-card) .lt{--v:min(calc(80vw/var(--last)),calc((100vh - 620px)/(2.6*var(--hh))))}}" +
+    "@media (max-width:900px){html:not(.sl-on) .ny-hero:has(.sl-card) .lt{--v:min(calc(88vw/var(--last)),calc((100vh - 490px)/(2.6*var(--hh))));top:calc(50vh - 152px)}}@media (min-width:600px) and (max-width:900px){html:not(.sl-on) .ny-hero:has(.sl-card) .lt{--v:min(calc(80vw/var(--last)),calc((100vh - 620px)/(2.6*var(--hh))))}}" +
+    // 방송 중에만 팝업보다 위에 뜨는 띠(12/31 목사님) — 늦게 들어온 분이 팝업을 닫지 않고도 바로 들어가게. 팝업은 그대로 두고 띠 아래로만 내린다.
+    ".sl-bar{position:fixed;left:0;right:0;top:0;z-index:10050;display:flex;align-items:center;justify-content:center;gap:14px;width:100%;height:54px;padding:0 12px;border:0;background:#B3261E;color:#fff;font:700 1.12rem 'Noto Sans KR',sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35);cursor:pointer;box-sizing:border-box;white-space:nowrap}.sl-bar .sl-dot{background:#fff;margin:0 8px 0 0}.sl-bar b{padding:7px 18px;border-radius:20px;background:#fff;color:#B3261E;font-weight:800}" +
+    "html.sl-on #header{margin-top:54px!important}@media (max-width:1024px){html.sl-on :is(.ye-ov,.ct-ov,.xm-ov){padding-top:66px}html.sl-on .ct-ov.ct-side{padding-top:66px}html.sl-on .ye-card{max-height:calc(100vh - 80px)}}" +
+    "@media (max-width:900px){html.sl-on .ny-hero .sl-card{display:none}html.sl-on body#top.nj .ny-hero .sl-card~.hero-sermon-banner{margin-top:auto!important}html.sl-on .ny-hero .lt{margin-top:26px}}" +
+    "@media (min-width:901px){html.sl-on .ny-hero .lt{margin-top:46px}}" +
+    "@media (min-width:1025px){html.sl-on .xm-card{width:min(50vw,calc((100vh - 140px)*.8))}}" +
     // 1.4초에 한 번 부드럽게(빛에 예민한 분도 괜찮은 빠르기)
     ".sl-card.bl{animation:slC 1.4s ease-in-out infinite}.sl-card.bl .sl-go{background:#C62828;animation:slG 1.4s ease-in-out infinite}@keyframes slC{0%,100%{background:#FFFDF8;box-shadow:0 0 0 3px #F2B632,0 10px 30px rgba(0,0,0,.35)}50%{background:#FFE9A8;box-shadow:0 0 0 7px #FFD35A,0 0 34px 10px rgba(255,205,80,.75)}}@keyframes slG{0%,100%{background:#C62828}50%{background:#8E1414}}" +
     ".sl-wt{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px;box-sizing:border-box;background:#1A3A2F;color:#FFFDF8;text-align:center;word-break:keep-all;line-height:1.5}.sl-wt b{font-size:clamp(1.2rem,3.4vw,2.2rem)}.sl-wt span{font-size:clamp(.92rem,1.8vw,1.25rem)}" +
@@ -49,6 +55,16 @@
     ov.querySelector("button").onclick = close; document.addEventListener("keydown", esc);
     document.body.appendChild(ov); ov.querySelector("button").focus();
   }
+  var bar = null;
+  function paintBar() {
+    var s = LS.special(), on = !!(s && st.live);
+    document.documentElement.classList.toggle("sl-on", on);
+    if (!on) { if (bar) { bar.remove(); bar = null; } return; }
+    if (bar) return;
+    bar = document.createElement("button"); bar.type = "button"; bar.className = "sl-bar"; bar.setAttribute("aria-label", "지금 " + s.name + " 중, 참석하기");
+    bar.innerHTML = '<span><i class="sl-dot"></i>지금 ' + s.name + ' 중</span><b>참석하기</b>';
+    bar.onclick = open; document.body.appendChild(bar);
+  }
   function paint() {
     var s = LS.special(), n = Date.now();
     if (!s) { if (card) { card.remove(); card = null; key = ""; } return; }
@@ -65,7 +81,7 @@
     card.innerHTML = '<div class="sl-tx"><b>' + s.name + "</b><span>" + tx + "</span></div>" +
       (mode === "live" ? '<button type="button" class="sl-go">참석하기</button>' : mode !== "end" ? '<button type="button" class="sl-go">참석하기</button>' : '<a class="sl-go" style="display:flex;align-items:center;text-decoration:none" href="https://www.youtube.com/channel/' + CH + '/streams" target="_blank" rel="noopener">다시 보기</a>');
   }
-  function tick() { paint(); if (LS.special()) LS.get().then(function (x) { st = x; if (x.live) wasLive = true; paint(); if (refresh) refresh(); }); }
+  function tick() { paint(); if (!LS.special()) { st = { live: false }; paintBar(); } if (LS.special()) LS.get().then(function (x) { st = x; if (x.live) wasLive = true; paint(); paintBar(); if (refresh) refresh(); }); }
   window.SpecialLive = { open: open };
   tick(); setInterval(tick, 30000);
 })();
