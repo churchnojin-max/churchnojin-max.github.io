@@ -108,7 +108,7 @@
   // 카드 자리(지도 단위: 가로 100 = 경도 360도, 왼쪽 끝이 서경 30도). [왼쪽, 위] — 카드 크기는 17 × 6.
   const CW = 17, CH = 6, X0 = -7;
   const CARD = {
-    turkiye:        { at: "turkiye",     xy: [9.5, 0.6] },
+    hyundeok:       { xy: [9.5, 0.6] },   // at 없음: 지도에 자리를 표시하지 않는다(안전)
     eunmok:         { at: "korea",       xy: [52, 4.0] },
     cosmos:         { at: "korea",       xy: [52, 10.7] },
     "cambodia-jy":  { at: "cambodia",    xy: [52, 17.4] },
