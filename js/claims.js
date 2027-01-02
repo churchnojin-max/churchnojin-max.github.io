@@ -110,16 +110,21 @@
   function budOf(code) { for (var i = 0; i < BUD.length; i++) if (BUD[i].code === code) return BUD[i]; return null; }
 
   // ── 탭 ──
-  function myTurn(c) { return (P.finStaff && (c.status === 1 || c.status === 3)) || (P.isOwner && c.status === 2); }
+  // 본인이 낸 청구는 본인이 확인·결재하지 못한다 — 담임목사 청구는 재정부장이 전결(2027-01-02, supabase/fin_claim_head_20270102.sql)
+  function isMine(c) { return c.claimant === ME.uid; }
+  function isOwnerClaim(c) { return OWNERS.indexOf(c.claimant) >= 0; }
+  function stText(c) { return isOwnerClaim(c) && c.status === 1 ? "제출됨 · 재정부장 전결 기다림" : isOwnerClaim(c) && c.status === 3 ? "재정부장 전결 완료 · 지급 기다림" : STATUS[c.status]; }
+  function myTurn(c) { return (P.finStaff && ((c.status === 1 && !isMine(c)) || c.status === 3)) || (P.isOwner && c.status === 2 && !isMine(c)); }
   function render() {
     var wait = CLAIMS.filter(myTurn).length;
-    var list = [["claim", "🧾 영수증 청구"], ["mine", "📋 내 청구"]];
-    if (P.finStaff) list.push(["approve", "✍️ 결재함" + (wait ? '<span class="badge">' + wait + "</span>" : "")], ["offer", "💰 헌금 계수"]);
-    list.push(["budget", "📊 예산 현황"]);
-    if (!list.some(function (t) { return t[0] === TAB; })) TAB = "claim";
-    root.innerHTML = '<div class="test">🔒 지금은 <b>목사님만</b> 보이는 시험 기간입니다. 여기서 내는 청구·지급·계수는 <b>실제 장부에 들어갑니다</b>(시험으로 넣은 것은 재정관리에서 지울 수 있습니다).</div>' +
+    var list = P.canClaims ? [["claim", "🧾 영수증 청구"], ["mine", "📋 내 청구"]] : [];
+    if (P.finStaff) list.push(["approve", "✍️ 결재함" + (wait ? '<span class="badge">' + wait + "</span>" : "")]);
+    if (P.finCount) list.push(["offer", "💰 헌금 계수"]);
+    if (P.isOwner) list.push(["budget", "📊 예산 현황"]);
+    if (!list.some(function (t) { return t[0] === TAB; })) TAB = list[0][0];
+    root.innerHTML = (P.isOwner ? '<div class="test">🔒 지금은 <b>목사님과 재정부장만</b> 보이는 기간입니다. 여기서 내는 청구·지급·계수는 <b>실제 장부에 들어갑니다</b>.</div>' : '') +
       '<div class="clm-tabs">' + list.map(function (t) { return '<button data-t="' + t[0] + '" class="' + (t[0] === TAB ? "on" : "") + '">' + t[1] + "</button>"; }).join("") +
-      '<a href="finance.html" class="mut" style="margin-left:auto;align-self:center;font-size:.9rem">📒 장부·결산은 재정관리에서 →</a></div><div id="clmMain"></div>';
+      (P.canFinance || P.isOwner ? '<a href="finance.html" class="mut" style="margin-left:auto;align-self:center;font-size:.9rem">📒 장부·결산은 재정관리에서 →</a>' : "") + '</div><div id="clmMain"></div>';
     root.querySelector(".clm-tabs").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; TAB = b.dataset.t; render(); };
     ({ claim: vClaim, mine: vMine, approve: vApprove, offer: vOffer, budget: vBudget })[TAB]();
   }
@@ -333,16 +338,17 @@
 
   // ───────── 2. 내 청구 / 청구서 카드 ─────────
   function claimCard(c, actions) {
-    var steps = ["제출", "재정부 확인", "최종 결재", "지급 완료"], reached = c.status === 9 ? 0 : c.status;
+    var steps = isOwnerClaim(c) ? ["제출", "재정부장 전결", "전결 완료", "지급 완료"] : ["제출", "재정부 확인", "최종 결재", "지급 완료"], reached = c.status === 9 ? 0 : c.status;
     var b = budOf(c.budget_code);
     return '<div class="clm-card" id="c' + c.id + '">' +
       '<div class="row" style="justify-content:space-between;align-items:flex-start"><div><b>' + esc(c.claim_no) + "</b> · " + esc(c.claimant_name) + " · " + esc(c.dept === c.item ? c.item : c.dept + " › " + c.item) +
       '<br><span style="font-size:1.1rem">' + esc(c.title) + "</span></div>" +
-      '<div style="text-align:right"><span class="tot">' + won(c.total) + '</span><br><span class="st s' + c.status + '">' + STATUS[c.status] + "</span></div></div>" +
+      '<div style="text-align:right"><span class="tot">' + won(c.total) + '</span><br><span class="st s' + c.status + '">' + stText(c) + "</span></div></div>" +
       '<div class="steps">' + steps.map(function (s, i) { return '<span class="' + (i < reached ? "done" : "") + '">' + (i < reached ? "✓ " : "") + s + "</span>"; }).join("") + "</div>" +
       '<table style="margin-top:8px"><tr><th>사진</th><th>날짜</th><th>상호·내용</th><th class="num">금액</th></tr>' +
       c.lines.map(function (l) { return "<tr><td>" + (l.img_path ? '<img class="thumb" data-path="' + esc(l.img_path) + '" alt="영수증">' : "-") + "</td><td>" + esc(l.rdate || "") + "</td><td>" + esc(l.store) + (l.note ? '<div class="mut" style="font-size:.8rem">' + esc(l.note) + "</div>" : "") + '</td><td class="num">' + won(l.amount) + "</td></tr>"; }).join("") + "</table>" +
       '<div class="mut" style="margin-top:6px">받을 계좌: ' + esc(c.bank_account) + (b ? " · 이 항목 남은 예산: " + won(b.amt - (SPENT[b.item] || 0) - pendingFor(b.code)) : "") + "</div>" +
+      (c.memo ? '<div style="margin-top:6px;padding:8px 12px;background:#FFF2CC;border-radius:8px;white-space:pre-line"><b>재정부에 남긴 메모</b><br>' + esc(c.memo) + "</div>" : "") +
       '<div class="mut">' + c.log.map(function (g) { return fmtT(g.at) + " " + esc(g.who_name) + " — " + esc(g.act) + (g.sig ? ' <img class="sig" src="' + g.sig + '" alt="서명">' : "") + (g.memo ? " (“" + esc(g.memo) + "”)" : ""); }).join("<br>") + "</div>" +
       '<div class="row"><button class="b line sm" data-print="' + c.id + '">📄 지출 청구서 보기·인쇄</button></div>' +
       (actions || "") + "</div>";
@@ -446,13 +452,14 @@
   function vApprove() {
     var todo = CLAIMS.filter(myTurn), others = CLAIMS.filter(function (c) { return !myTurn(c); });
     var act = function (c) {
-      if (P.finStaff && c.status === 1) return '<div class="row"><button class="b" data-act="confirm" data-id="' + c.id + '">✍️ 재정부 확인 서명</button><button class="b red" data-act="reject" data-id="' + c.id + '">반려</button></div>';
+      if (c.status === 1 && isMine(c)) return '<div class="mut">본인이 낸 청구라 여기서 서명하지 않습니다. 재정부장이 전결합니다.</div>';
+      if (P.finStaff && c.status === 1) return '<div class="row"><button class="b" data-act="confirm" data-id="' + c.id + '">✍️ ' + (isOwnerClaim(c) ? "전결 서명 (재정부장)" : "재정부 확인 서명") + '</button><button class="b red" data-act="reject" data-id="' + c.id + '">반려</button></div>';
       if (P.isOwner && c.status === 2) return '<div class="row"><button class="b gold" data-act="approve" data-id="' + c.id + '">✍️ 최종 결재 (담임목사)</button><button class="b red" data-act="reject" data-id="' + c.id + '">반려</button></div>';
       if (P.finStaff && c.status === 3) return '<div class="row"><label>이체한 날 <input type="date" id="pd_' + c.id + '" value="' + today() + '"></label><button class="b" data-act="pay" data-id="' + c.id + '">💸 지급 완료로 표시 (지출 장부에 저절로 기록)</button><button class="b red" data-act="reject" data-id="' + c.id + '">반려</button></div>';
       return "";
     };
     var waitSum = todo.reduce(function (a, c) { return a + (+c.total || 0); }, 0);
-    main().innerHTML = '<div class="clm-card"><h2>내 차례 ' + todo.length + "건 · " + won(waitSum) + '</h2><div class="mut">재정부가 확인 서명 → 담임목사 최종 결재 → 재정부가 은행에서 이체한 뒤 「지급 완료」를 누르면 지출 장부(재정관리)에 저절로 들어갑니다. 지금은 시험 기간이라 목사님이 모든 차례를 하실 수 있습니다.</div></div>' +
+    main().innerHTML = '<div class="clm-card"><h2>내 차례 ' + todo.length + "건 · " + won(waitSum) + '</h2><div class="mut">재정부가 확인 서명 → 담임목사 최종 결재 → 재정부가 은행에서 이체한 뒤 「지급 완료」를 누르면 지출 장부(재정관리)에 저절로 들어갑니다. 담임목사 청구는 재정부장이 전결하고 바로 지급 차례로 갑니다.</div></div>' +
       (todo.map(function (c) { return claimCard(c, act(c)); }).join("") || '<div class="clm-card mut">기다리는 청구서가 없습니다.</div>') +
       (others.length ? '<h2 style="margin:20px 0 10px;font-size:1.1rem">다른 청구서</h2>' + others.map(function (c) { return claimCard(c); }).join("") : "");
     fillThumbs();
