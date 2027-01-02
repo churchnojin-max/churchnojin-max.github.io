@@ -1863,11 +1863,12 @@ if (homeBulletin) {
         };
         const mdOf = (s) => { const m = String(s || "").match(/^\d{4}-(\d{2})-(\d{2})/); return m ? `${+m[1]}월 ${+m[2]}일` : ""; };
         showBulletin("cur");
-        paperFirst = () => {
-          showBulletin("cur");
-          if (!paperOf(b)) return false;
+        paperFirst = (which) => {
+          const prev = which === "prev" && !!prevB, bb = prev ? prevB : b;      // 지난 주보 단추도 같은 방식(2027-01-02 목사님)
+          showBulletin(prev ? "prev" : "cur");
+          if (!paperOf(bb)) return false;
           // 「말씀 자료 보기」: 종이 주보를 잠깐 가리고 큰 글씨 주보 창을 연다. 닫으면 보던 종이 주보로 돌아온다
-          openPaper(b, () => { window.PaperBulletin.hide(); textBulletin(() => window.PaperBulletin.show()); }, () => textBulletin());
+          openPaper(bb, () => { window.PaperBulletin.hide(); textBulletin(() => window.PaperBulletin.show()); }, () => textBulletin());
           return true;
         };
         if (paperOf(b)) withPaper(() => {}, () => {});     // 눌렀을 때 바로 뜨게 미리 받아 둔다
@@ -1916,7 +1917,7 @@ if (homeBulletin) {
             if (go) { e.preventDefault(); location.href = go.getAttribute("data-go"); return; }
             const t = e.target.closest("[data-bul]");
             if (!t || !window.SitePopup) return;
-            if (t.getAttribute("data-bul") === "prev") { showBulletin("prev"); textBulletin(); return; }   // 지난 주보는 지금처럼 큰 글씨 창 먼저
+            if (t.getAttribute("data-bul") === "prev") { if (!paperFirst("prev")) textBulletin(); return; }
             showBulletin("cur");
             window.SitePopup.open("pop-bulletin");
           });
