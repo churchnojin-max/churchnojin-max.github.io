@@ -1192,7 +1192,8 @@ window.ModalNav = (function () {
      (그래서 main.js 가 id 로 채워 넣는 섬기는 사람들·봉사위원·주보도 그대로 동작한다).
    ============================================================ */
 window.SitePopup = (function () {
-  var modal = null, body = null, titleEl = null, cur = null, mark = null;
+  var modal = null, body = null, titleEl = null, cur = null, mark = null, after = null;
+  var before = {};   // before["pop-xxx"] = 함수: 창을 열기 전에 먼저 부른다. true 를 돌려주면 창을 열지 않는다(이번 주 주보 → 종이 주보 먼저, 2027-01-02)
   function build() {
     if (modal) return;
     document.body.insertAdjacentHTML("beforeend",
@@ -1219,17 +1220,20 @@ window.SitePopup = (function () {
     cur = null; mark = null;
     modal.hidden = true;
     document.documentElement.classList.remove("pop-open");
+    var fn = after; after = null; if (fn) fn();
   }
-  function open(id, focusEl) {
+  // opt.raw = before 를 거치지 않고 바로 연다 / opt.onclose = 닫힌 뒤에 부를 함수
+  function open(id, focusEl, opt) {
     var src = document.getElementById(id);
     if (!src) return;
+    if (!(opt && opt.raw) && before[id] && before[id]()) return;
     build();
     if (cur) closeDom();
     mark = document.createComment("pop-src:" + id);
     src.parentNode.insertBefore(mark, src);
     body.appendChild(src);
     src.hidden = false;
-    cur = src;
+    cur = src; after = (opt && opt.onclose) || null;
     titleEl.textContent = src.getAttribute("data-pop-title") || "";
     modal.hidden = false;
     document.documentElement.classList.add("pop-open");
@@ -1249,6 +1253,17 @@ window.SitePopup = (function () {
     e.preventDefault();
     open(t.getAttribute("data-pop"));
   });
+  // 같은 화면의 #pop-xxx 링크(메뉴의 「이번 주 주보」): 닫은 뒤 다시 눌러도 열리게 주소를 바꾸지 않고 바로 연다(2027-01-02)
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest('a[href*="#pop-"]');
+    if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || a.target === "_blank") return;
+    var page = function (p) { return p.replace(/index\.html$/, ""); };
+    if (a.origin !== location.origin || page(a.pathname) !== page(location.pathname)) return;
+    var id = a.hash.slice(1);
+    if (!document.getElementById(id)) return;
+    e.preventDefault();
+    open(id);
+  });
   // 주소로 바로 열기: #pop-xxx, 또는 팝업 속 요소의 id(#committee 등)
   function openFromHash() {
     var h = decodeURIComponent((location.hash || "").slice(1));
@@ -1261,7 +1276,7 @@ window.SitePopup = (function () {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", openFromHash);
   else setTimeout(openFromHash, 0);
   window.addEventListener("hashchange", openFromHash);
-  return { open: open, close: close };
+  return { open: open, close: close, before: before };
 })();
 
 /* 다른 화면에서 '#자리' 주소로 들어올 때(바로가기·메뉴의 세부 항목) 그 자리를 정확히 찾아가게 한다.

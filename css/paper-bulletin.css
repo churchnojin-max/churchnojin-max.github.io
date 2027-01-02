@@ -23,3 +23,16 @@
 .pb-wrap{display:flex;flex-direction:column;gap:8px;min-width:0}.pb-wrap>.bulletin-card{flex:1;width:100%}
 .pb-card{min-height:46px;border:2px solid #1B4F86;border-radius:10px;background:#fff;color:#1B4F86;font-weight:700;font-size:1rem;font-family:inherit;cursor:pointer}
 @media(max-width:900px){.pb-p{background:#F6F4EB}.pb-m{color:#0A2240}}
+/* 좌우 화살표와 「말씀 자료 보기」 (2027-01-02 목사님) — 화살표 자리를 종이 밖에 따로 두어 글을 가리지 않는다.
+   컴퓨터: 종이 양옆 / 휴대폰: 종이 바로 위 줄의 양 끝(가운데는 지금 보는 면 이름) */
+.pb-v.pb-off{visibility:hidden}
+.pb-stage{flex:1;min-height:0;display:grid;grid-template:"l s r" minmax(0,1fr) / 84px minmax(0,1fr) 84px}
+.pb-stage .pb-s{grid-area:s;min-width:0}.pb-t{display:none}
+.pb-v .pb-a{align-self:center;justify-self:center;display:flex;align-items:center;justify-content:center;width:64px;height:96px;min-height:0;padding:0 0 8px;border:0;border-radius:14px;background:#94C6F2;color:#0A2240;font-size:60px;line-height:1}
+.pb-v .pb-a:hover{background:#fff}.pb-v .pb-a[hidden]{display:none}.al{grid-area:l}.ar{grid-area:r}
+.pb-more{flex:none;display:flex;justify-content:center;padding:8px 16px;background:#081A2E}
+.pb-v .pb-more button{min-width:340px;min-height:50px;background:#fff;color:#0A2240;border-color:#fff;font-size:19px}
+@media(max-width:900px){.pb-stage{grid-template:"l n r" 50px "s s s" minmax(0,1fr) / 76px minmax(0,1fr) 76px;background:#16283B}
+.pb-t{grid-area:n;display:flex;align-items:center;justify-content:center;text-align:center;font-size:18px;font-weight:700;line-height:1.25;word-break:keep-all}
+.pb-v .pb-a{width:68px;height:42px;padding:0 0 5px;border-radius:10px;font-size:40px}
+.pb-more{padding:8px 10px 0}.pb-v .pb-more button{width:100%;min-width:0;min-height:48px;font-size:18px}}

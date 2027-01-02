@@ -1527,24 +1527,29 @@ function closeModal() {
 
 // ===== 종이 주보 그대로 보기 (2026-12-29 목사님) — 그림은 비공개 보관함에 있고 정회원만 열린다(js/paper-bulletin.js) =====
 // 정회원: data.paper 가 있으면 단추 / 로그인하지 않은 분: data.has_paper 면 로그인 안내 / 외부 성도·승인 대기: 아무것도 보이지 않음
-const PAPER_V = "20261229paper";
+const PAPER_V = "20270102first";
 function paperMember() { return !!(window.ChurchSignedIn && window.ChurchSignedIn()) && !(window.ChurchPending && window.ChurchPending()) && !(window.ChurchOutside && window.ChurchOutside()); }
 function paperOf(b) { const p = b && b.data && b.data.paper; return paperMember() && p && p.dir && Array.isArray(p.files) && p.files.length ? p : null; }
+let paperCssOk = null;
 function paperCss() {
-  if (document.getElementById("paperCss")) return;
-  document.head.insertAdjacentHTML("beforeend", `<link id="paperCss" rel="stylesheet" href="css/paper-bulletin.css?v=${PAPER_V}">`);
+  if (!paperCssOk) paperCssOk = new Promise((ok) => {
+    const l = document.createElement("link"); l.id = "paperCss"; l.rel = "stylesheet"; l.href = `css/paper-bulletin.css?v=${PAPER_V}`;
+    l.onload = l.onerror = ok; document.head.appendChild(l);
+  });
+  return paperCssOk;
 }
 let paperJs = null;
-function withPaper(fn) {
+function withPaper(fn, fail) {
   if (!paperJs) paperJs = new Promise((ok, no) => {
     const s = document.createElement("script"); s.src = `js/paper-bulletin.js?v=${PAPER_V}`; s.onload = ok;
     s.onerror = () => { paperJs = null; s.remove(); no(); }; document.body.appendChild(s);
   });
-  paperJs.then(() => fn(window.PaperBulletin)).catch(() => alert("종이 주보를 불러오지 못했습니다. 잠시 뒤에 다시 눌러 주세요."));
+  Promise.all([paperJs, paperCss()]).then(() => fn(window.PaperBulletin)).catch(() => fail ? fail() : alert("종이 주보를 불러오지 못했습니다. 잠시 뒤에 다시 눌러 주세요."));
 }
-function openPaper(b) {
+// more = 종이 주보 아래 「말씀 자료 보기」를 눌렀을 때 할 일(없으면 단추도 없다), fail = 종이 주보를 못 열 때 할 일
+function openPaper(b, more, fail) {
   const p = paperOf(b), m = String(b.bdate || "").match(/^\d{4}-(\d{2})-(\d{2})/);
-  if (p) withPaper((v) => v.open(p, "종이 주보" + (m ? ` · ${+m[1]}월 ${+m[2]}일` : "")));
+  if (p) withPaper((v) => v.open(p, "종이 주보" + (m ? ` · ${+m[1]}월 ${+m[2]}일` : ""), more), fail);
 }
 const PAPER_LOGIN = `<div class="pb-row"><p><b>종이 주보 그대로 보기</b>노진교회 성도님은 로그인하시면 인쇄된 주보도 보실 수 있습니다</p><button type="button" class="pb-go line" data-mo="login">로그인하고 보기</button></div>`;
 function paperRow(b) {
@@ -1712,6 +1717,17 @@ const homeBulletin = document.getElementById("homeBulletin");
 const homeBulletinBrief = document.getElementById("homeBulletinBrief");
 const setBrief = (html) => { if (homeBulletinBrief) homeBulletinBrief.innerHTML = html; };
 if (homeBulletin) {
+  // 정회원이 「이번 주 주보」를 누르면(첫 화면 단추·주보 전체 보기·메뉴·#pop-bulletin) 종이 주보가 먼저 뜬다(2027-01-02 목사님).
+  // 종이 주보가 없는 주보, 로그인하지 않은 분·외부 성도·승인 대기는 예전처럼 큰 글씨 주보 창이 열린다.
+  let paperFirst = null, paperWait = false;     // 주보를 받기 전에 눌렀으면 기다렸다가 연다
+  const textBulletin = (onclose) => window.SitePopup && window.SitePopup.open("pop-bulletin", null, { raw: true, onclose });
+  const endWait = () => { if (paperWait) { paperWait = false; if (!(paperFirst && paperFirst())) textBulletin(); } };
+  if (window.SitePopup && window.SitePopup.before) window.SitePopup.before["pop-bulletin"] = () => {
+    if (paperFirst) return paperFirst();
+    if (!paperMember()) return false;
+    paperWait = true; setTimeout(endWait, 5000);
+    return true;
+  };
   if (!(window.SUPABASE_URL && window.SUPABASE_ANON_KEY)) {
     homeBulletin.innerHTML = `<p class="qt-loading">아직 게시된 주보가 없습니다.</p>`;
     setBrief(`<p class="qt-loading">아직 게시된 주보가 없습니다.</p>`);
@@ -1744,6 +1760,7 @@ if (homeBulletin) {
         if (!b) {
           homeBulletin.innerHTML = `<p class="qt-loading">아직 게시된 주보가 없습니다.</p>`;
           setBrief(`<p class="qt-loading">아직 게시된 주보가 없습니다.</p>`);
+          paperFirst = () => false; endWait();
           return;
         }
         const d = b.data || {};
@@ -1832,7 +1849,10 @@ if (homeBulletin) {
         const hbBtn = document.getElementById("homeBulletinBtn");
         if (hbBtn) hbBtn.onclick = () => openPublicBulletinView(b);
         const paBtn = homeBulletin.querySelector("[data-paper]");
-        if (paBtn) paBtn.onclick = () => openPaper(b);
+        if (paBtn) paBtn.onclick = () => {
+          if (window.PaperBulletin && window.PaperBulletin.isOpen()) window.SitePopup.close();   // 종이 주보에서 건너온 창이면 그리로 돌아간다
+          else openPaper(b, () => window.SitePopup.close());
+        };
         };
         const popSrc = document.getElementById("pop-bulletin");
         let showing = null;
@@ -1843,6 +1863,15 @@ if (homeBulletin) {
         };
         const mdOf = (s) => { const m = String(s || "").match(/^\d{4}-(\d{2})-(\d{2})/); return m ? `${+m[1]}월 ${+m[2]}일` : ""; };
         showBulletin("cur");
+        paperFirst = () => {
+          showBulletin("cur");
+          if (!paperOf(b)) return false;
+          // 「말씀 자료 보기」: 종이 주보를 잠깐 가리고 큰 글씨 주보 창을 연다. 닫으면 보던 종이 주보로 돌아온다
+          openPaper(b, () => { window.PaperBulletin.hide(); textBulletin(() => window.PaperBulletin.show()); }, () => textBulletin());
+          return true;
+        };
+        if (paperOf(b)) withPaper(() => {}, () => {});     // 눌렀을 때 바로 뜨게 미리 받아 둔다
+        endWait();
         // 다른 곳의 '주보 전체 보기'(data-pop)는 언제나 이번 주 주보
         document.addEventListener("click", (e) => {
           if (e.target.closest && e.target.closest('[data-pop="pop-bulletin"]')) showBulletin("cur");
@@ -1887,7 +1916,8 @@ if (homeBulletin) {
             if (go) { e.preventDefault(); location.href = go.getAttribute("data-go"); return; }
             const t = e.target.closest("[data-bul]");
             if (!t || !window.SitePopup) return;
-            showBulletin(t.getAttribute("data-bul"));
+            if (t.getAttribute("data-bul") === "prev") { showBulletin("prev"); textBulletin(); return; }   // 지난 주보는 지금처럼 큰 글씨 창 먼저
+            showBulletin("cur");
             window.SitePopup.open("pop-bulletin");
           });
           bar.hidden = false;
@@ -1896,6 +1926,8 @@ if (homeBulletin) {
       .catch(() => {
         homeBulletin.innerHTML = `<p class="qt-loading">주보를 불러오지 못했습니다.</p>`;
         setBrief(`<p class="qt-loading">주보를 불러오지 못했습니다.</p>`);
+        if (!paperFirst) paperFirst = () => false;
+        endWait();
       });
   }
 }

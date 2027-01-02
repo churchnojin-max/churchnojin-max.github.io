@@ -1,6 +1,8 @@
 /* 종이 주보 그대로 보기 (2026-12-29 목사님 승인)
    - 그림은 비공개 보관함 private_files 에 있고, 정회원만 짧은 시간 열리는 주소를 받는다(서버가 막는다).
    - PaperBulletin.open(paper, 제목)  paper = 주보 data.paper = { dir:"bulletins/…", files:[ paper.json 의 files 그대로 ] }
+   - PaperBulletin.open(paper, 제목, more)  more 가 있으면 아래에 「말씀 자료 보기」 단추가 늘 보이고, 누르면 more() (2027-01-02)
+   - PaperBulletin.hide()/show()/isOpen()  다른 창을 보는 동안 잠깐 가렸다가 보던 자리 그대로 되살린다
    - PaperBulletin.openFile(경로)     비공개 자리의 PDF 원본을 새 창으로
    - 주소를 받는 곳은 sign() 하나뿐이다. */
 window.PaperBulletin = (function () {
@@ -33,7 +35,7 @@ window.PaperBulletin = (function () {
 
   function el(h) { var d = document.createElement("div"); d.innerHTML = h; return d.firstChild; }
   function img(p) { return p.querySelector("img"); }
-  function fit(p) { var r = p._r; return phone ? p.clientWidth : Math.min(p.clientWidth - 24, (p.clientHeight - 12) * r); }
+  function fit(p) { var r = p._r; return phone ? p.clientWidth : Math.min(p.clientWidth - 4, (p.clientHeight - 12) * r); }
   function size(p, z, cx, cy) {            // z배로, 화면의 (cx,cy) 자리를 붙들고 키운다
     var i = img(p); if (!i) return;
     var o = i.getBoundingClientRect(), b = p.getBoundingClientRect();
@@ -45,6 +47,8 @@ window.PaperBulletin = (function () {
     v.querySelectorAll(".pb-tabs button").forEach(function (b, k) { b.setAttribute("aria-pressed", k === cur); });
     v.querySelector(".n").textContent = (cur + 1) + " / " + P.length; v.querySelector(".pv").disabled = !cur; v.querySelector(".nx").disabled = cur === P.length - 1;
     var big = v.querySelector(".pb-big"); big.textContent = !cur ? "예배 순서 보기" : (P[cur]._z || 1) > 1.02 ? "원래대로" : "글씨 크게";
+    v.querySelector(".al").hidden = !cur; v.querySelector(".ar").hidden = cur >= P.length - 1;     // 첫 면엔 왼쪽, 끝 면엔 오른쪽 화살표가 없다
+    v.querySelector(".pb-t").textContent = D.names[cur] || "";
     v.querySelector(".nx").hidden = !cur; v.querySelector(".pv").hidden = !cur;     // 표지에서는 「예배 순서 보기」 하나만
   }
   function go(k) { if (k < 0 || k >= P.length || k === cur) return; size(P[cur], 1); cur = k; s.scrollTo({ left: k * s.clientWidth, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); paint(); }
@@ -65,14 +69,15 @@ window.PaperBulletin = (function () {
     ["pointerup", "pointercancel"].forEach(function (n) { p.addEventListener(n, function () { m = null; }); });
   }
   function key(e) {
-    if (!v) return; var am = document.getElementById("authModal"); if (am && !am.hidden) return;
+    if (!v || off()) return; var am = document.getElementById("authModal"); if (am && !am.hidden) return;
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); e.stopPropagation(); go(cur + (e.key === "ArrowRight" ? 1 : -1)); }
-    else if (e.key === "Tab") { var f = [].filter.call(v.querySelectorAll("button"), function (b) { return b.offsetWidth && !b.disabled; }), k = f.indexOf(document.activeElement); e.preventDefault(); f[(k + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
+    else if (e.key === "Tab") { var f = [].filter.call(v.querySelectorAll("button"), function (b) { return b.offsetWidth && !b.disabled && !b.hidden; }), k = f.indexOf(document.activeElement); e.preventDefault(); f[(k + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
   }
   function re() { var w = matchMedia("(max-width:900px)").matches; if (w !== phone) fill(); else { P.forEach(function (p) { size(p, p._z || 1); }); s.scrollLeft = cur * s.clientWidth; } }
   function fill() {                         // 화면 너비에 맞는 그림(면 또는 칸)으로 채운다
     var me = ++run; phone = matchMedia("(max-width:900px)").matches; cur = 0;
     var F = D.files.filter(function (f) { return f.kind === (phone ? "cell" : "side"); });
+    D.names = F.map(function (f) { return f.title; });
     s.innerHTML = ""; P = F.map(function (f) { var p = el('<div class="pb-p"><p class="pb-m">종이 주보를 불러오는 중입니다…</p></div>'); p._r = f.w / f.h; s.appendChild(p); touch(p); return p; }); s.scrollLeft = 0;
     var tb = v.querySelector(".pb-tabs"); tb.innerHTML = ""; F.forEach(function (f, k) { var b = document.createElement("button"); b.type = "button"; b.textContent = f.title; b.onclick = function () { go(k); }; tb.appendChild(b); });
     paint();
@@ -86,19 +91,25 @@ window.PaperBulletin = (function () {
     if (lock) document.documentElement.classList.remove("pop-open");
   }
   function close() { if (v && !(window.ModalNav && window.ModalNav.close())) closeDom(); }      // 휴대폰 '뒤로 가기'도 종이 주보만 닫는다
-  function open(paper, t) {
-    if (v || !paper || !paper.dir || !Array.isArray(paper.files)) return; D = paper; title = t || "종이 주보";
+  function off() { return !!v && v.classList.contains("pb-off"); }
+  function hide() { if (v) { v.classList.add("pb-off"); document.documentElement.classList.remove("pop-open"); } }
+  function show() { if (off()) { v.classList.remove("pb-off"); document.documentElement.classList.add("pop-open"); var m = v.querySelector(".pb-more button"); if (m) m.focus({ preventScroll: true }); } }
+  function open(paper, t, more) {
+    if (v || !paper || !paper.dir || !Array.isArray(paper.files)) return; D = { dir: paper.dir, files: paper.files, names: [] }; title = t || "종이 주보";
     v = el('<div class="pb-v" role="dialog" aria-modal="true" aria-label="종이 주보"><div class="pb-h"><h3></h3><div class="pb-tabs"></div>' +
-      '<span><div class="pb-z"><button type="button" class="zo">－ 작게</button><button type="button" class="zi">＋ 크게</button></div><button type="button" class="pb-x" aria-label="닫기">×</button></span></div><div class="pb-s"></div>' +
+      '<span><div class="pb-z"><button type="button" class="zo">－ 작게</button><button type="button" class="zi">＋ 크게</button></div><button type="button" class="pb-x" aria-label="닫기">×</button></span></div><div class="pb-stage"><button type="button" class="pb-a al" aria-label="앞 면으로">‹</button><div class="pb-t" aria-live="polite"></div><div class="pb-s"></div><button type="button" class="pb-a ar" aria-label="다음 면으로">›</button></div>' +
+      (more ? '<div class="pb-more"><button type="button">말씀 자료 보기</button></div>' : "") +
       '<div class="pb-f"><button type="button" class="pv">‹ 앞</button><div class="n"></div><button type="button" class="pb-big"></button><button type="button" class="nx">다음 ›</button></div></div>');
     v.querySelector("h3").textContent = title; s = v.querySelector(".pb-s"); document.body.appendChild(v);
     lock = !document.documentElement.classList.contains("pop-open"); document.documentElement.classList.add("pop-open");
     v.querySelector(".pb-x").onclick = close; v.querySelector(".pb-big").onclick = big;
     v.querySelector(".zi").onclick = function () { size(P[cur], (P[cur]._z || 1) * 1.3); }; v.querySelector(".zo").onclick = function () { size(P[cur], (P[cur]._z || 1) / 1.3); };
+    if (more) v.querySelector(".pb-more button").onclick = function () { more(); };
+    v.querySelector(".al").onclick = function () { go(cur - 1); }; v.querySelector(".ar").onclick = function () { go(cur + 1); };
     v.querySelector(".pv").onclick = function () { go(cur - 1); }; v.querySelector(".nx").onclick = function () { go(cur + 1); };
     var w; s.addEventListener("scroll", function () { if (!phone) return; clearTimeout(w); w = setTimeout(function () { if (!v) return; var k = Math.round(s.scrollLeft / s.clientWidth); if (k !== cur && P[k]) { size(P[cur], 1); cur = k; paint(); } }, 90); });
     addEventListener("keydown", key, true); addEventListener("resize", re); fill(); v.querySelector(".pb-x").focus();
     if (window.ModalNav) window.ModalNav.open(closeDom);
   }
-  return { open: open, openFile: openFile };
+  return { open: open, openFile: openFile, hide: hide, show: show, isOpen: function () { return !!v; } };
 })();
